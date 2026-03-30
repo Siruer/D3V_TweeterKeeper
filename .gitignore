@@ -21,8 +21,8 @@ dist/
 .DS_Store
 Thumbs.db
 
-# Archives
-*.zip
+# Archives (removed to allow zip files)
+# *.zip
 
 # Temp files
 *.tmp
