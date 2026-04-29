@@ -10,6 +10,7 @@ if exist "dist\TweeterKeeper.exe" del /f /q "dist\TweeterKeeper.exe" >nul 2>&1
 
 set SCRIPT=tweeter_keeper_modified_v10.py
 set MANIFEST=tweeter_keeper_dpi_v2.manifest
+set ICON=assets\TweeterKeeper.ico
 
 if not exist "%SCRIPT%" (
     echo FAILED: %SCRIPT% not found
@@ -23,6 +24,12 @@ if not exist "%MANIFEST%" (
     exit /b 1
 )
 
+if not exist "%ICON%" (
+    echo FAILED: %ICON% not found
+    pause
+    exit /b 1
+)
+
 where pyinstaller >nul 2>&1
 if errorlevel 1 (
     pip install pyinstaller pillow sounddevice numpy pycaw comtypes pywin32
@@ -32,6 +39,7 @@ if errorlevel 1 (
 
 echo building %SCRIPT% ...
 pyinstaller --onefile --windowed --name TweeterKeeper ^
+  --icon "%ICON%" ^
   --manifest "%MANIFEST%" ^
   --hidden-import sounddevice ^
   --hidden-import numpy ^
