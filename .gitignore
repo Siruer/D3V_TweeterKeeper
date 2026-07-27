@@ -32,3 +32,6 @@ Thumbs.db
 *.tmp
 *.temp
 *.log
+smoke_err.txt
+tk_err.txt
+tk_out.txt
