@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>TweeterKeeper</title>
+<style>
+  /* ── Microsoft Fluent 2 · Dark tokens ─────────────────── */
+  :root {
+    --bg-solid:      #202020;
+    --bg-layer:      rgba(255,255,255,.0512);
+    --bg-layer-hov:  rgba(255,255,255,.0837);
+    --bg-subtle:     rgba(255,255,255,.0605);
+    --stroke-card:   rgba(255,255,255,.0698);
+    --stroke-ctrl:   rgba(255,255,255,.093);
+    --text-primary:  #ffffff;
+    --text-secondary:rgba(255,255,255,.786);
+    --text-tertiary: rgba(255,255,255,.545);
+    --text-disabled: rgba(255,255,255,.363);
+    --accent:        #60CDFF;
+    --accent-hover:  #7fd7ff;
+    --text-on-accent:#003a5c;
+    --ok:            #6CCB5F;
+    --warn:          #FCE100;
+    --danger:        #FF99A4;
+    --r-overlay: 8px;
+    --r-card:    7px;
+    --r-ctrl:    4px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; }
+
+  body {
+    font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  }
+
+  .panel {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    background: #202020;
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: var(--r-overlay);
+    overflow: hidden;
+    position: relative;
+  }
+  /* 浏览器预览时居中显示为卡片；原生窗口时占满 */
+  body.browser { background: #1a1c22; display: flex; align-items: center; justify-content: center; }
+  body.browser .panel { width: 396px; height: auto; min-height: 560px; box-shadow: 0 16px 42px rgba(0,0,0,.55); }
+
+  /* ── 顶区 ──────────────────────────────────────────────── */
+  .top-zone { padding: 10px 12px 0; }
+
+  .status-bar { display: flex; align-items: center; gap: 8px; padding: 2px 4px 6px; }
+  .led {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--ok); box-shadow: 0 0 7px rgba(108,203,95,.9);
+    animation: pulse 2s ease-in-out infinite; flex-shrink: 0;
+  }
+  .led.off { background: var(--text-disabled); box-shadow: none; animation: none; }
+  .led.warn { background: var(--warn); box-shadow: 0 0 7px rgba(252,225,0,.7); animation: none; }
+  @keyframes pulse { 50% { opacity: .5; } }
+  .app-name { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+  .status-text {
+    margin-left: auto; font-size: 12px; color: var(--text-secondary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .status-text b { color: var(--accent); font-weight: 600; }
+
+  .gear {
+    width: 26px; height: 26px; border: none; border-radius: var(--r-ctrl);
+    background: transparent; color: var(--text-secondary); cursor: pointer;
+    font-size: 14px; flex-shrink: 0; transition: all .12s;
+  }
+  .gear:hover { background: var(--bg-layer-hov); color: var(--text-primary); }
+
+  .wave-freq {
+    background: var(--bg-layer);
+    border: 1px solid var(--stroke-card);
+    border-radius: var(--r-card);
+    overflow: hidden;
+  }
+  .wave-box { position: relative; height: 52px; }
+  .wave-box canvas { width: 100%; height: 100%; display: block; }
+
+  .freq-seg { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; padding: 3px; }
+  .freq-seg button {
+    padding: 6px 0; border: none; border-radius: var(--r-ctrl);
+    background: transparent; color: var(--text-secondary);
+    font-size: 12px; font-family: inherit; cursor: pointer; transition: all .12s;
+  }
+  .freq-seg button:hover { background: var(--bg-layer-hov); color: var(--text-primary); }
+  .freq-seg button.active { background: var(--accent); color: var(--text-on-accent); font-weight: 700; }
+
+  /* ── 音量行 ────────────────────────────────────────────── */
+  .vol-row {
+    display: flex; align-items: center; gap: 10px;
+    margin: 8px 12px 0; padding: 9px 12px;
+    background: var(--bg-layer); border: 1px solid var(--stroke-card);
+    border-radius: var(--r-card);
+  }
+  .vol-row .lbl { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+  .vol-value {
+    font-size: 14px; font-weight: 600; color: var(--text-primary);
+    min-width: 40px; text-align: right; font-variant-numeric: tabular-nums;
+  }
+  .vol-row.linked input[type=range] { opacity: .35; pointer-events: none; }
+  .vol-row.linked .lbl { color: var(--text-disabled); }
+
+  input[type=range] {
+    flex: 1; -webkit-appearance: none; appearance: none;
+    height: 4px; border-radius: 99px; outline: none; cursor: pointer;
+    background: linear-gradient(to right,
+      var(--accent) 0%, var(--accent) var(--fill, 10%),
+      rgba(255,255,255,.16) var(--fill, 10%), rgba(255,255,255,.16) 100%);
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--accent); border: 4px solid #454545;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.3); transition: transform .1s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+
+  /* ── 联动卡片 ──────────────────────────────────────────── */
+  .link-card {
+    margin: 8px 12px 0; padding: 10px 12px 12px;
+    background: var(--bg-layer); border: 1px solid var(--stroke-card);
+    border-radius: var(--r-card);
+  }
+  .link-head { display: flex; align-items: center; gap: 8px; }
+  .link-title { font-size: 12px; color: var(--text-secondary); flex: 1; }
+
+  .mode-seg {
+    display: flex; gap: 2px; padding: 2px;
+    background: var(--bg-subtle); border-radius: var(--r-ctrl);
+  }
+  .mode-seg button {
+    padding: 4px 10px; border: none; border-radius: 3px;
+    background: transparent; color: var(--text-secondary);
+    font-size: 11px; font-family: inherit; cursor: pointer; transition: all .12s;
+  }
+  .mode-seg button.active { background: var(--accent); color: var(--text-on-accent); font-weight: 600; }
+  .mode-seg button:not(.active):hover { color: var(--text-primary); }
+
+  .switch { position: relative; width: 40px; height: 20px; flex-shrink: 0; cursor: pointer; }
+  .switch input { display: none; }
+  .switch .track {
+    position: absolute; inset: 0; border-radius: 99px;
+    border: 1px solid var(--stroke-ctrl);
+    background: rgba(255,255,255,.06); transition: all .15s;
+  }
+  .switch .thumb {
+    position: absolute; top: 4px; left: 4px; width: 12px; height: 12px;
+    border-radius: 50%; background: var(--text-secondary);
+    transition: all .18s cubic-bezier(.2,.9,.3,1.3);
+  }
+  .switch:hover .thumb { transform: scale(1.15); }
+  .switch input:checked + .track { background: var(--accent); border-color: var(--accent); }
+  .switch input:checked + .track + .thumb { left: 24px; background: var(--text-on-accent); }
+
+  .chart-box { position: relative; margin-top: 10px; height: 158px; }
+  .chart-box canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .chart-box canvas.pt-hover { cursor: grab; }
+  .chart-box canvas.pt-drag  { cursor: grabbing; }
+  .chart-box canvas.ml-hover { cursor: ew-resize; }
+
+  .chart-tip {
+    position: absolute; pointer-events: none; display: none;
+    padding: 3px 8px; border-radius: 4px;
+    background: #333; border: 1px solid var(--stroke-ctrl);
+    color: var(--text-primary); font-size: 11px; white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0,0,0,.4); z-index: 5;
+    transform: translate(-50%, -130%);
+  }
+
+  .chart-hint {
+    margin-top: 6px; font-size: 10.5px; color: var(--text-tertiary);
+    display: flex; align-items: center; gap: 4px;
+  }
+  .chart-hint .reset {
+    margin-left: auto; border: none; background: none; cursor: pointer;
+    color: var(--accent); font-size: 11px; font-family: inherit; padding: 2px 6px;
+    border-radius: 3px; white-space: nowrap;
+  }
+  .chart-hint .reset:hover { background: var(--bg-layer-hov); }
+
+  .sim-row {
+    display: none; align-items: center; gap: 10px; margin-top: 9px;
+    padding: 7px 10px; border-radius: var(--r-ctrl);
+    background: rgba(252,225,0,.05); border: 1px dashed rgba(252,225,0,.28);
+  }
+  body.browser .sim-row { display: flex; }
+  .sim-row label { font-size: 11px; color: var(--warn); white-space: nowrap; opacity: .85; }
+  .sim-row .sim-val {
+    font-size: 11.5px; color: var(--warn); min-width: 32px; text-align: right;
+    font-variant-numeric: tabular-nums; opacity: .85;
+  }
+  .sim-row input[type=range] {
+    background: linear-gradient(to right,
+      rgba(252,225,0,.7) 0%, rgba(252,225,0,.7) var(--fill, 65%),
+      rgba(255,255,255,.14) var(--fill, 65%), rgba(255,255,255,.14) 100%);
+  }
+  .sim-row input[type=range]::-webkit-slider-thumb { background: var(--warn); }
+
+  /* ── 底部操作行 ────────────────────────────────────────── */
+  .footer { display: flex; gap: 6px; padding: 10px 12px 12px; }
+  .footer button {
+    padding: 7px 12px; border: 1px solid var(--stroke-ctrl); border-radius: var(--r-ctrl);
+    background: var(--bg-subtle); color: var(--text-secondary);
+    font-size: 12px; font-family: inherit; cursor: pointer; transition: all .12s;
+    white-space: nowrap;
+  }
+  .footer button:hover { background: var(--bg-layer-hov); color: var(--text-primary); }
+  .footer button.on {
+    background: rgba(96,205,255,.14); color: var(--accent); border-color: rgba(96,205,255,.4);
+  }
+  .footer .quit { margin-left: auto; color: var(--danger); border-color: rgba(255,153,164,.25); }
+  .footer .quit:hover { background: rgba(255,153,164,.9); color: #3b1218; }
+
+  /* ── 设置弹层 ──────────────────────────────────────────── */
+  .pop-mask { position: absolute; inset: 0; display: none; z-index: 9; }
+  .pop-mask.show { display: block; }
+  .settings-pop {
+    position: absolute; top: 38px; right: 10px; width: 230px;
+    background: #2b2b2b; border: 1px solid var(--stroke-ctrl);
+    border-radius: var(--r-overlay); box-shadow: 0 12px 36px rgba(0,0,0,.5);
+    padding: 12px; z-index: 10; display: none;
+    animation: pop .15s ease;
+  }
+  .settings-pop.show { display: block; }
+  @keyframes pop { from { transform: translateY(-6px); opacity: 0; } }
+  .set-title { font-size: 12px; font-weight: 600; color: var(--text-primary); margin-bottom: 10px; }
+  .set-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .set-row .lbl { font-size: 12px; color: var(--text-secondary); flex: 1; }
+  .lang-seg { display: flex; gap: 2px; padding: 2px; background: var(--bg-subtle); border-radius: var(--r-ctrl); }
+  .lang-seg button {
+    padding: 4px 10px; border: none; border-radius: 3px;
+    background: transparent; color: var(--text-secondary);
+    font-size: 11px; font-family: inherit; cursor: pointer;
+  }
+  .lang-seg button.active { background: var(--accent); color: var(--text-on-accent); font-weight: 600; }
+  .set-meta { font-size: 10.5px; color: var(--text-tertiary); line-height: 1.8; }
+  .set-meta .hotkey {
+    display: inline-block; padding: 0 6px; margin: 0 1px;
+    background: rgba(255,255,255,.08); border: 1px solid var(--stroke-ctrl);
+    border-radius: 4px; font-size: 10px; color: var(--warn);
+    font-family: Consolas, monospace;
+  }
+
+  /* ── 静默确认弹层 ──────────────────────────────────────── */
+  .modal-mask {
+    position: absolute; inset: 0; display: none;
+    background: rgba(0,0,0,.55);
+    align-items: center; justify-content: center;
+    border-radius: var(--r-overlay); z-index: 20;
+  }
+  .modal-mask.show { display: flex; }
+  .modal {
+    width: 296px; padding: 18px;
+    background: #2b2b2b; border: 1px solid var(--stroke-ctrl);
+    border-radius: var(--r-overlay); box-shadow: 0 16px 44px rgba(0,0,0,.5);
+  }
+  .modal h3 { font-size: 13.5px; color: var(--text-primary); margin-bottom: 8px; }
+  .modal p { font-size: 12px; color: var(--text-secondary); line-height: 1.8; }
+  .modal .hotkey {
+    display: inline-block; padding: 1px 7px; margin: 0 1px;
+    background: rgba(255,255,255,.08); border: 1px solid var(--stroke-ctrl);
+    border-radius: 4px; font-size: 11px; color: var(--warn);
+    font-family: Consolas, monospace;
+  }
+  .modal-actions { display: flex; gap: 8px; margin-top: 15px; }
+  .modal-actions button {
+    flex: 1; padding: 7px 0; border-radius: var(--r-ctrl); cursor: pointer;
+    font-size: 12px; font-family: inherit; transition: all .12s;
+  }
+  .btn-ghost { background: var(--bg-subtle); color: var(--text-secondary); border: 1px solid var(--stroke-ctrl); }
+  .btn-ghost:hover { background: var(--bg-layer-hov); color: var(--text-primary); }
+  .btn-primary { background: var(--accent); color: var(--text-on-accent); border: none; font-weight: 600; }
+  .btn-primary:hover { background: var(--accent-hover); }
+
+  .toast {
+    position: absolute; left: 50%; bottom: 0; opacity: 0; transform: translateX(-50%);
+    padding: 8px 16px; border-radius: var(--r-ctrl);
+    background: #333; border: 1px solid var(--stroke-ctrl); color: var(--text-primary);
+    font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.4);
+    transition: all .3s ease; pointer-events: none; z-index: 99; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; bottom: 56px; }
+</style>
+</head>
+<body>
+
+<div class="panel" id="panel">
+
+  <div class="top-zone">
+    <div class="status-bar">
+      <div class="led" id="led"></div>
+      <div class="app-name">TweeterKeeper</div>
+      <div class="status-text" id="statusText"></div>
+      <button class="gear" id="gearBtn" title="Settings">&#9881;</button>
+    </div>
+    <div class="wave-freq">
+      <div class="wave-box"><canvas id="waveCanvas"></canvas></div>
+      <div class="freq-seg" id="freqSeg"></div>
+    </div>
+  </div>
+
+  <div class="vol-row" id="volRow">
+    <span class="lbl" data-i18n="baseVolume"></span>
+    <input type="range" id="volSlider" min="0" max="100" value="10">
+    <span class="vol-value" id="volValue">10%</span>
+  </div>
+
+  <div class="link-card">
+    <div class="link-head">
+      <span class="link-title" data-i18n="smartLink"></span>
+      <div class="mode-seg" id="modeSeg">
+        <button data-mode="step" data-i18n="modeStep"></button>
+        <button data-mode="smooth" data-i18n="modeSmooth"></button>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="linkSwitch">
+        <span class="track"></span><span class="thumb"></span>
+      </label>
+    </div>
+
+    <div class="chart-box">
+      <canvas id="chartCanvas"></canvas>
+      <div class="chart-tip" id="chartTip"></div>
+    </div>
+    <div class="chart-hint">
+      <span data-i18n="hint"></span>
+      <button class="reset" id="resetBtn" data-i18n="reset"></button>
+    </div>
+
+    <div class="sim-row">
+      <label data-i18n="simLabel"></label>
+      <input type="range" id="simSlider" min="0" max="100" value="65">
+      <span class="sim-val" id="simVal">65%</span>
+    </div>
+  </div>
+
+  <div class="footer">
+    <button id="muteBtn"></button>
+    <button id="autoBtn" data-i18n="autostart"></button>
+    <button id="silentBtn" data-i18n="silent"></button>
+    <button class="quit" id="quitBtn" data-i18n="quit"></button>
+  </div>
+
+  <!-- 设置弹层 -->
+  <div class="pop-mask" id="popMask"></div>
+  <div class="settings-pop" id="settingsPop">
+    <div class="set-title" data-i18n="settings"></div>
+    <div class="set-row">
+      <span class="lbl" data-i18n="language"></span>
+      <div class="lang-seg" id="langSeg">
+        <button data-lang="zh">中文</button>
+        <button data-lang="en">English</button>
+      </div>
+    </div>
+    <div class="set-meta">
+      <span data-i18n="reviveHint"></span>
+      <span class="hotkey">Ctrl</span>+<span class="hotkey">Alt</span>+<span class="hotkey">Shift</span>+<span class="hotkey">T</span><br>
+      TweeterKeeper v2.0 · Fluent 2
+    </div>
+  </div>
+
+  <!-- 静默确认 -->
+  <div class="modal-mask" id="silentModal">
+    <div class="modal">
+      <h3 data-i18n="silentTitle"></h3>
+      <p><span data-i18n="silentBody"></span><br>
+         <span data-i18n="silentBody2"></span>
+         <span class="hotkey">Ctrl</span>+<span class="hotkey">Alt</span>+<span class="hotkey">Shift</span>+<span class="hotkey">T</span></p>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="silentCancel" data-i18n="cancel"></button>
+        <button class="btn-primary" id="silentOk" data-i18n="silentOk"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════════
+   i18n
+   ════════════════════════════════════════════════════════════ */
+const I18N = {
+  zh: {
+    baseVolume: '基准音量', smartLink: '智能联动',
+    modeStep: '阶梯 DC', modeSmooth: '平滑 PWM',
+    hint: '拖节点编辑 · 双击加点 · 右键删点 · 拖红线改阈值',
+    reset: '重置', mute: '静音', unmute: '取消静音',
+    autostart: '开机自启', silent: '完全静默', quit: '退出',
+    settings: '设置', language: '语言', reviveHint: '静默唤回热键：',
+    silentTitle: '进入完全静默模式？',
+    silentBody: '托盘图标将隐藏，程序在后台继续输出信号。',
+    silentBody2: '随时按以下热键唤回托盘：',
+    cancel: '取消', silentOk: '进入静默',
+    statusMuted: '已静音', statusManual: '手动', sysPrefix: '系统',
+    muteZone: '静音', sysAxis: '系统音量 %', out: '输出',
+    sysReadFail: '系统音量读取失败', linkUnavailable: '缺少 pycaw/comtypes，联动不可用',
+    simLabel: '模拟系统音量',
+    tAutoOn: '已开启开机自启', tAutoOff: '已关闭开机自启',
+    tReset: '已恢复默认曲线', tAdded: '已添加节点', tDeleted: '已删除节点',
+    tMinPts: '至少保留 2 个节点', tTooClose: '与已有节点太近',
+    tMock: '浏览器预览模式（假数据）',
+  },
+  en: {
+    baseVolume: 'Base volume', smartLink: 'Smart link',
+    modeStep: 'Step DC', modeSmooth: 'Smooth PWM',
+    hint: 'Drag to edit · Dbl-click add · Right-click delete · Drag red line',
+    reset: 'Reset', mute: 'Mute', unmute: 'Unmute',
+    autostart: 'Autostart', silent: 'Silent mode', quit: 'Quit',
+    settings: 'Settings', language: 'Language', reviveHint: 'Revive hotkey:',
+    silentTitle: 'Enter fully silent mode?',
+    silentBody: 'Tray icon will be hidden; the tone keeps playing in background.',
+    silentBody2: 'Press this hotkey anytime to bring it back:',
+    cancel: 'Cancel', silentOk: 'Go silent',
+    statusMuted: 'Muted', statusManual: 'Manual', sysPrefix: 'Sys',
+    muteZone: 'mute', sysAxis: 'System volume %', out: 'Out',
+    sysReadFail: 'Failed to read system volume', linkUnavailable: 'pycaw/comtypes missing, link unavailable',
+    simLabel: 'Simulated sys volume',
+    tAutoOn: 'Autostart enabled', tAutoOff: 'Autostart disabled',
+    tReset: 'Curve reset to default', tAdded: 'Point added', tDeleted: 'Point deleted',
+    tMinPts: 'Keep at least 2 points', tTooClose: 'Too close to an existing point',
+    tMock: 'Browser preview mode (mock data)',
+  },
+};
+let LANG = 'zh';
+const t = key => (I18N[LANG] && I18N[LANG][key]) || I18N.zh[key] || key;
+
+function applyI18n() {
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('#langSeg button').forEach(b =>
+    b.classList.toggle('active', b.dataset.lang === LANG));
+}
+
+/* ════════════════════════════════════════════════════════════
+   状态：S 为后端快照的本地镜像
+   ════════════════════════════════════════════════════════════ */
+const DEFAULT_POINTS = [
+  { x: 40, y: 10 }, { x: 45, y: 8 }, { x: 50, y: 6 },
+  { x: 55, y: 4 },  { x: 60, y: 3 }, { x: 65, y: 2 }, { x: 80, y: 1 },
+];
+let S = {
+  frequency: 20000,
+  frequencies: [16000, 17000, 18000, 19000, 20000, 21000, 22000, 23000],
+  manual_volume: 10,
+  manual_muted: false,
+  link_enabled: false,
+  link_available: true,
+  link_mode: 'step',
+  link_mute_above: 80,
+  link_points: DEFAULT_POINTS.map(p => ({ ...p })),
+  system_volume: 65,
+  system_volume_error: null,
+  effective_volume: 10,
+  effective_muted: false,
+  auto_muted: false,
+  autostart: false,
+  language: 'zh',
+};
+let curveDragging = false;   // 拖曲线时忽略后端推送，避免节点跳动
+let volDragging = false;
+
+function sortedPoints() { return [...S.link_points].sort((a, b) => a.x - b.x); }
+
+/* 与后端 _compute_linked_volume 相同逻辑，用于即时视觉反馈 */
+function computeEffective() {
+  if (S.manual_muted) return { vol: 0, muted: true, autoMuted: false };
+  if (!S.link_enabled) return { vol: S.manual_volume, muted: S.manual_volume === 0, autoMuted: false };
+  const sys = S.system_volume;
+  if (sys === null || sys === undefined)
+    return { vol: S.manual_volume, muted: S.manual_volume === 0, autoMuted: false };
+  if (sys > S.link_mute_above) return { vol: 0, muted: true, autoMuted: true };
+  const pts = sortedPoints();
+  if (!pts.length) return { vol: 0, muted: true, autoMuted: false };
+
+  let vol;
+  if (S.link_mode === 'step') {
+    vol = pts[pts.length - 1].y;
+    for (const p of pts) if (sys <= p.x) { vol = p.y; break; }
+  } else {
+    if (sys <= pts[0].x) vol = pts[0].y;
+    else if (sys >= pts[pts.length - 1].x) vol = pts[pts.length - 1].y;
+    else {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        if (sys >= a.x && sys <= b.x) {
+          vol = a.y + (b.y - a.y) * ((sys - a.x) / (b.x - a.x || 1));
+          break;
+        }
+      }
+    }
+  }
+  return { vol, muted: vol <= 0.05, autoMuted: false };
+}
+
+const fmtVol = v => (Number.isInteger(+(+v).toFixed(1)) ? Math.round(v) : (+v).toFixed(1)) + '%';
+const kHz = hz => Math.round(hz / 1000);
+
+/* ════════════════════════════════════════════════════════════
+   pywebview 桥 / 浏览器 mock
+   ════════════════════════════════════════════════════════════ */
+let api = null;
+let isMock = false;
+
+function makeMockApi() {
+  const snap = () => {
+    const eff = computeEffective();
+    S.effective_volume = eff.vol; S.effective_muted = eff.muted; S.auto_muted = eff.autoMuted;
+    return JSON.parse(JSON.stringify(S));
+  };
+  return {
+    get_state: async () => snap(),
+    set_volume: async v => { S.manual_volume = v; if (S.manual_muted && v > 0) S.manual_muted = false; return snap(); },
+    toggle_mute: async () => { S.manual_muted = !S.manual_muted; return snap(); },
+    set_frequency: async hz => { S.frequency = hz; return snap(); },
+    set_link_enabled: async b => { S.link_enabled = b; return snap(); },
+    set_link_mode: async m => { S.link_mode = m; return snap(); },
+    set_link_curve: async (pts, ma) => { S.link_points = pts; S.link_mute_above = ma; return snap(); },
+    toggle_autostart: async () => { S.autostart = !S.autostart; return snap(); },
+    set_language: async l => { S.language = l; return snap(); },
+    enter_silent: async () => snap(),
+    hide_window: async () => {},
+    quit_app: async () => {},
+  };
+}
+
+function applySnap(snap) {
+  if (!snap) return;
+  const keepPoints = curveDragging;
+  const keepVolume = volDragging;
+  const savedPoints = S.link_points, savedMuteAbove = S.link_mute_above;
+  const savedVol = S.manual_volume;
+  S = Object.assign({}, S, snap);
+  if (keepPoints) { S.link_points = savedPoints; S.link_mute_above = savedMuteAbove; }
+  if (keepVolume) S.manual_volume = savedVol;
+  if (S.language !== LANG) { LANG = S.language; applyI18n(); }
+  refresh();
+}
+
+/* 后端主动推送入口 */
+window.tkPush = snap => applySnap(snap);
+let shownAt = 0;
+window.tkShown = () => { shownAt = Date.now(); refresh(); };
+
+/* 全局 JS 错误上报：写入后端 debug.log，避免白屏时无从排查 */
+function reportError(msg) {
+  try { if (!isMock && api && api.log_js_error) api.log_js_error(String(msg)); } catch (e) {}
+  try { toast('JS Error: ' + String(msg).slice(0, 80)); } catch (e) {}
+}
+window.onerror = (msg, src, line, col) => { reportError(`${msg} @${line}:${col}`); };
+window.addEventListener('unhandledrejection', e => { reportError('promise: ' + (e.reason && e.reason.message || e.reason)); });
+
+function call(method, ...args) {
+  return api[method](...args).then(applySnap).catch(err => reportError(method + ': ' + (err && err.message || err)));
+}
+
+/* ════════════════════════════════════════════════════════════
+   DOM 与刷新
+   ════════════════════════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+const led = $('led'), statusText = $('statusText');
+const volRow = $('volRow'), volSlider = $('volSlider'), volValue = $('volValue');
+const linkSwitch = $('linkSwitch'), modeSeg = $('modeSeg');
+const simSlider = $('simSlider'), simVal = $('simVal');
+const muteBtn = $('muteBtn'), autoBtn = $('autoBtn');
+const chartTip = $('chartTip');
+const freqSeg = $('freqSeg');
+
+function setFill(slider) {
+  slider.style.setProperty('--fill', (100 * (slider.value - slider.min) / (slider.max - slider.min)) + '%');
+}
+
+function buildFreqButtons() {
+  freqSeg.innerHTML = '';
+  S.frequencies.forEach(hz => {
+    const b = document.createElement('button');
+    b.textContent = kHz(hz) + 'k';
+    b.dataset.hz = hz;
+    b.onclick = () => call('set_frequency', hz);
+    freqSeg.appendChild(b);
+  });
+}
+
+function refresh() {
+  const eff = computeEffective();
+
+  if (S.link_enabled && S.system_volume === null) led.className = 'led warn';
+  else led.className = 'led' + (eff.muted ? ' off' : '');
+
+  let s;
+  const k = kHz(S.frequency);
+  if (S.manual_muted) s = `${k}kHz · <b>${t('statusMuted')}</b>`;
+  else if (S.link_enabled) {
+    if (S.system_volume === null) s = `${k}kHz · ${t('sysReadFail')}`;
+    else s = eff.autoMuted
+      ? `${k}kHz · ${t('sysPrefix')}${S.system_volume}% → <b>${t('statusMuted')}</b>`
+      : `${k}kHz · ${t('sysPrefix')}${S.system_volume}% → <b>${fmtVol(eff.vol)}</b>`;
+  } else s = `${k}kHz · ${t('statusManual')} <b>${S.manual_volume}%</b>`;
+  statusText.innerHTML = s;
+
+  freqSeg.querySelectorAll('button').forEach(b =>
+    b.classList.toggle('active', +b.dataset.hz === S.frequency));
+
+  volRow.classList.toggle('linked', S.link_enabled);
+  if (!volDragging) volSlider.value = S.manual_volume;
+  volValue.textContent = S.manual_volume + '%';
+  setFill(volSlider);
+
+  linkSwitch.checked = S.link_enabled;
+  modeSeg.querySelectorAll('button').forEach(b =>
+    b.classList.toggle('active', b.dataset.mode === S.link_mode));
+
+  muteBtn.classList.toggle('on', S.manual_muted);
+  muteBtn.textContent = S.manual_muted ? t('unmute') : t('mute');
+  autoBtn.classList.toggle('on', S.autostart);
+
+  drawChart();
+}
+
+/* ════════════════════════════════════════════════════════════
+   波形动画
+   ════════════════════════════════════════════════════════════ */
+const wave = $('waveCanvas'), wctx = wave.getContext('2d');
+let phase = 0, ampSmooth = 0;
+
+function fitCanvas(cv) {
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  cv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function drawWave() {
+  const r = wave.getBoundingClientRect(), W = r.width, H = r.height, mid = H / 2;
+  wctx.clearRect(0, 0, W, H);
+
+  const eff = computeEffective();
+  const targetAmp = eff.muted ? 0 : Math.pow(Math.max(eff.vol, 0) / 100, 0.45);
+  ampSmooth += (targetAmp - ampSmooth) * 0.08;
+  const amp = ampSmooth * (H * 0.38) + (eff.muted ? 0 : 1.2);
+  const density = 0.10 + (kHz(S.frequency) - 16) * 0.012;
+  phase += 0.12;
+
+  wctx.beginPath();
+  for (let x = 0; x <= W; x += 2) {
+    const env = Math.sin((x / W) * Math.PI);
+    const y = mid + Math.sin(x * density + phase) * amp * env;
+    x === 0 ? wctx.moveTo(x, y) : wctx.lineTo(x, y);
+  }
+  const grad = wctx.createLinearGradient(0, 0, W, 0);
+  grad.addColorStop(0, 'rgba(96,205,255,.12)');
+  grad.addColorStop(0.5, eff.muted ? 'rgba(255,255,255,.28)' : 'rgba(96,205,255,.95)');
+  grad.addColorStop(1, 'rgba(96,205,255,.12)');
+  wctx.strokeStyle = grad;
+  wctx.lineWidth = 1.5;
+  wctx.shadowColor = eff.muted ? 'transparent' : 'rgba(96,205,255,.4)';
+  wctx.shadowBlur = 6;
+  wctx.stroke();
+  wctx.shadowBlur = 0;
+
+  if (!eff.muted && ampSmooth > 0.005) {
+    wctx.beginPath();
+    for (let x = 0; x <= W; x += 3) {
+      const env = Math.sin((x / W) * Math.PI);
+      const y = mid + Math.sin(x * density * 0.85 - phase * 0.7) * amp * 0.45 * env;
+      x === 0 ? wctx.moveTo(x, y) : wctx.lineTo(x, y);
+    }
+    wctx.strokeStyle = 'rgba(96,205,255,.2)';
+    wctx.lineWidth = 1;
+    wctx.stroke();
+  }
+  requestAnimationFrame(drawWave);
+}
+
+/* ════════════════════════════════════════════════════════════
+   联动曲线图（拖动编辑）
+   ════════════════════════════════════════════════════════════ */
+const chart = $('chartCanvas'), cctx = chart.getContext('2d');
+const PAD = { l: 28, r: 10, t: 14, b: 20 };
+let hover = null, dragging = null;
+
+function chartRect() { return chart.getBoundingClientRect(); }
+function plotW() { return chartRect().width - PAD.l - PAD.r; }
+function plotH() { return chartRect().height - PAD.t - PAD.b; }
+function yMax() { return Math.max(10, ...S.link_points.map(p => p.y)) + 2; }
+const X = v => PAD.l + (v / 100) * plotW();
+const Y = v => PAD.t + plotH() - (v / yMax()) * plotH();
+const invX = px => Math.round(((px - PAD.l) / plotW()) * 100);
+const invY = py => Math.round((1 - (py - PAD.t) / plotH()) * yMax());
+
+function drawChart() {
+  const r = chartRect(), W = r.width, H = r.height;
+  cctx.clearRect(0, 0, W, H);
+
+  cctx.font = '10px "Segoe UI"';
+  cctx.fillStyle = 'rgba(255,255,255,.36)';
+  cctx.strokeStyle = 'rgba(255,255,255,.05)';
+  cctx.lineWidth = 1;
+  for (const gx of [0, 25, 50, 75, 100]) {
+    cctx.beginPath(); cctx.moveTo(X(gx), PAD.t); cctx.lineTo(X(gx), PAD.t + plotH()); cctx.stroke();
+    cctx.textAlign = 'center'; cctx.fillText(gx, X(gx), H - 6);
+  }
+  const ym = yMax();
+  for (const gy of [0, Math.round(ym / 2), ym]) {
+    cctx.beginPath(); cctx.moveTo(PAD.l, Y(gy)); cctx.lineTo(PAD.l + plotW(), Y(gy)); cctx.stroke();
+    cctx.textAlign = 'right'; cctx.fillText(gy, PAD.l - 5, Y(gy) + 3);
+  }
+
+  cctx.fillStyle = 'rgba(255,153,164,.06)';
+  cctx.fillRect(X(S.link_mute_above), PAD.t, X(100) - X(S.link_mute_above), plotH());
+
+  const pts = sortedPoints();
+
+  cctx.beginPath();
+  if (S.link_mode === 'step') {
+    let prev = 0;
+    for (const p of pts) {
+      const to = Math.min(p.x, S.link_mute_above);
+      cctx.moveTo(X(prev), Y(p.y)); cctx.lineTo(X(to), Y(p.y));
+      prev = p.x;
+      if (prev >= S.link_mute_above) break;
+    }
+    if (prev < S.link_mute_above && pts.length) {
+      const last = pts[pts.length - 1];
+      cctx.moveTo(X(prev), Y(last.y)); cctx.lineTo(X(S.link_mute_above), Y(last.y));
+    }
+  } else if (pts.length) {
+    cctx.moveTo(X(0), Y(pts[0].y));
+    cctx.lineTo(X(pts[0].x), Y(pts[0].y));
+    for (let i = 1; i < pts.length; i++) cctx.lineTo(X(pts[i].x), Y(pts[i].y));
+    const last = pts[pts.length - 1];
+    if (last.x < S.link_mute_above) cctx.lineTo(X(S.link_mute_above), Y(last.y));
+  }
+  cctx.strokeStyle = '#60CDFF';
+  cctx.lineWidth = 2;
+  cctx.lineJoin = 'round';
+  cctx.shadowColor = 'rgba(96,205,255,.35)';
+  cctx.shadowBlur = 5;
+  cctx.stroke();
+  cctx.shadowBlur = 0;
+
+  if (S.link_mode === 'step') {
+    cctx.beginPath();
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (pts[i].x >= S.link_mute_above) break;
+      cctx.moveTo(X(pts[i].x), Y(pts[i].y));
+      cctx.lineTo(X(pts[i].x), Y(pts[i + 1].y));
+    }
+    cctx.strokeStyle = 'rgba(96,205,255,.3)';
+    cctx.lineWidth = 1;
+    cctx.setLineDash([3, 3]);
+    cctx.stroke();
+    cctx.setLineDash([]);
+  }
+
+  const mx = X(S.link_mute_above);
+  const mlHot = (hover && hover.type === 'muteline') || (dragging && dragging.type === 'muteline');
+  cctx.beginPath();
+  cctx.moveTo(mx, PAD.t); cctx.lineTo(mx, PAD.t + plotH());
+  cctx.strokeStyle = mlHot ? '#FF99A4' : 'rgba(255,153,164,.55)';
+  cctx.lineWidth = mlHot ? 2 : 1.5;
+  cctx.setLineDash([4, 3]);
+  cctx.stroke();
+  cctx.setLineDash([]);
+  cctx.fillStyle = 'rgba(255,153,164,.75)';
+  cctx.font = '9.5px "Segoe UI"';
+  cctx.textAlign = 'center';
+  cctx.fillText(`>${S.link_mute_above} ${t('muteZone')}`, Math.min(mx + 1, X(100) - 24), PAD.t + 9);
+
+  pts.forEach(p => {
+    const i = S.link_points.indexOf(p);
+    const hot = (hover && hover.type === 'point' && hover.i === i) ||
+                (dragging && dragging.type === 'point' && dragging.i === i);
+    cctx.beginPath();
+    cctx.arc(X(p.x), Y(p.y), hot ? 6 : 4.5, 0, Math.PI * 2);
+    cctx.fillStyle = hot ? '#7fd7ff' : '#60CDFF';
+    cctx.fill();
+    cctx.lineWidth = 2;
+    cctx.strokeStyle = '#202020';
+    cctx.stroke();
+  });
+
+  if (S.link_enabled && S.system_volume !== null && S.system_volume !== undefined) {
+    const sx = X(S.system_volume);
+    cctx.beginPath();
+    cctx.moveTo(sx, PAD.t); cctx.lineTo(sx, PAD.t + plotH());
+    cctx.strokeStyle = 'rgba(108,203,95,.65)';
+    cctx.lineWidth = 1;
+    cctx.setLineDash([4, 3]);
+    cctx.stroke();
+    cctx.setLineDash([]);
+
+    const eff = computeEffective();
+    const iy = Y(eff.muted ? 0 : eff.vol);
+    cctx.beginPath();
+    cctx.arc(sx, iy, 4, 0, Math.PI * 2);
+    cctx.fillStyle = '#6CCB5F';
+    cctx.shadowColor = 'rgba(108,203,95,.8)';
+    cctx.shadowBlur = 7;
+    cctx.fill();
+    cctx.shadowBlur = 0;
+
+    cctx.fillStyle = '#6CCB5F';
+    cctx.font = 'bold 10px "Segoe UI"';
+    cctx.textAlign = 'center';
+    const label = `${S.system_volume}% → ${eff.muted ? t('statusMuted') : fmtVol(eff.vol)}`;
+    const tx = Math.min(Math.max(sx, PAD.l + 34), W - PAD.r - 44);
+    cctx.fillText(label, tx, iy - 10 < PAD.t + 10 ? iy + 18 : iy - 10);
+  }
+}
+
+function hitTest(px, py) {
+  for (let i = 0; i < S.link_points.length; i++) {
+    const p = S.link_points[i];
+    if (Math.hypot(px - X(p.x), py - Y(p.y)) < 9) return { type: 'point', i };
+  }
+  if (Math.abs(px - X(S.link_mute_above)) < 6 && py > PAD.t && py < PAD.t + plotH())
+    return { type: 'muteline' };
+  return null;
+}
+
+function evPos(e) {
+  const r = chartRect();
+  return { px: e.clientX - r.left, py: e.clientY - r.top };
+}
+
+function showTip(px, py, text) {
+  chartTip.style.display = 'block';
+  chartTip.style.left = px + 'px';
+  chartTip.style.top = py + 'px';
+  chartTip.textContent = text;
+}
+function hideTip() { chartTip.style.display = 'none'; }
+
+function commitCurve() {
+  call('set_link_curve', sortedPoints(), S.link_mute_above);
+}
+
+chart.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const { px, py } = evPos(e);
+  const hit = hitTest(px, py);
+  if (!hit) return;
+  dragging = hit;
+  curveDragging = true;
+  chart.setPointerCapture(e.pointerId);
+  chart.classList.add('pt-drag');
+});
+
+chart.addEventListener('pointermove', e => {
+  const { px, py } = evPos(e);
+
+  if (dragging) {
+    if (dragging.type === 'point') {
+      const pts = sortedPoints();
+      const p = S.link_points[dragging.i];
+      const si = pts.indexOf(p);
+      const loX = si > 0 ? pts[si - 1].x + 1 : 0;
+      const hiX = si < pts.length - 1 ? pts[si + 1].x - 1 : 100;
+      p.x = Math.max(loX, Math.min(hiX, invX(px)));
+      p.y = Math.max(0, Math.min(100, invY(py)));
+      showTip(X(p.x), Y(p.y), `${t('sysPrefix')} ${p.x}% → ${t('out')} ${p.y}%`);
+    } else {
+      const minX = sortedPoints().at(-1)?.x ?? 0;
+      S.link_mute_above = Math.max(minX, Math.min(100, invX(px)));
+      showTip(X(S.link_mute_above), PAD.t + 16, `> ${S.link_mute_above}% ${t('muteZone')}`);
+    }
+    refresh();
+    return;
+  }
+
+  const hit = hitTest(px, py);
+  if ((hit && hit.type) !== (hover && hover.type) || (hit && hover && hit.i !== hover.i)) {
+    hover = hit;
+    chart.classList.toggle('pt-hover', !!hit && hit.type === 'point');
+    chart.classList.toggle('ml-hover', !!hit && hit.type === 'muteline');
+    drawChart();
+  }
+  if (hit && hit.type === 'point') {
+    const p = S.link_points[hit.i];
+    showTip(X(p.x), Y(p.y), `${t('sysPrefix')} ${p.x}% → ${t('out')} ${p.y}%`);
+  } else if (hit && hit.type === 'muteline') {
+    showTip(X(S.link_mute_above), PAD.t + 16, `> ${S.link_mute_above}% ${t('muteZone')}`);
+  } else hideTip();
+});
+
+chart.addEventListener('pointerup', e => {
+  if (dragging) {
+    dragging = null;
+    curveDragging = false;
+    chart.classList.remove('pt-drag');
+    chart.releasePointerCapture(e.pointerId);
+    hideTip();
+    commitCurve();
+  }
+});
+
+chart.addEventListener('pointerleave', () => { if (!dragging) { hover = null; hideTip(); drawChart(); } });
+
+chart.addEventListener('dblclick', e => {
+  const { px, py } = evPos(e);
+  if (hitTest(px, py)) return;
+  const x = Math.max(0, Math.min(100, invX(px)));
+  const y = Math.max(0, Math.min(100, invY(py)));
+  if (S.link_points.some(p => Math.abs(p.x - x) < 2)) return toast(t('tTooClose'));
+  S.link_points.push({ x, y });
+  refresh();
+  commitCurve();
+  toast(t('tAdded'));
+});
+
+chart.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  const { px, py } = evPos(e);
+  const hit = hitTest(px, py);
+  if (hit && hit.type === 'point') {
+    if (S.link_points.length <= 2) return toast(t('tMinPts'));
+    S.link_points.splice(hit.i, 1);
+    hover = null;
+    refresh();
+    commitCurve();
+    toast(t('tDeleted'));
+  }
+});
+
+$('resetBtn').onclick = () => {
+  S.link_points = DEFAULT_POINTS.map(p => ({ ...p }));
+  S.link_mute_above = 80;
+  refresh();
+  commitCurve();
+  toast(t('tReset'));
+};
+
+/* ════════════════════════════════════════════════════════════
+   其余交互
+   ════════════════════════════════════════════════════════════ */
+volSlider.addEventListener('pointerdown', () => { volDragging = true; });
+volSlider.addEventListener('pointerup', () => { volDragging = false; });
+volSlider.addEventListener('input', () => {
+  S.manual_volume = +volSlider.value;
+  if (S.manual_muted && S.manual_volume > 0) S.manual_muted = false;
+  refresh();
+  call('set_volume', S.manual_volume);
+});
+
+linkSwitch.addEventListener('change', () => {
+  if (!S.link_available) {
+    linkSwitch.checked = false;
+    return toast(t('linkUnavailable'));
+  }
+  call('set_link_enabled', linkSwitch.checked);
+});
+
+modeSeg.querySelectorAll('button').forEach(b => {
+  b.onclick = () => call('set_link_mode', b.dataset.mode);
+});
+
+simSlider.addEventListener('input', () => {
+  S.system_volume = +simSlider.value;
+  simVal.textContent = S.system_volume + '%';
+  setFill(simSlider);
+  refresh();
+});
+
+muteBtn.onclick = () => call('toggle_mute');
+autoBtn.onclick = () => {
+  const next = !S.autostart;
+  call('toggle_autostart').then(() => toast(next ? t('tAutoOn') : t('tAutoOff')));
+};
+
+$('silentBtn').onclick = () => $('silentModal').classList.add('show');
+$('silentCancel').onclick = () => $('silentModal').classList.remove('show');
+$('silentOk').onclick = () => {
+  $('silentModal').classList.remove('show');
+  call('enter_silent');
+};
+$('quitBtn').onclick = () => api.quit_app();
+
+/* 设置弹层 */
+const settingsPop = $('settingsPop'), popMask = $('popMask');
+$('gearBtn').onclick = () => {
+  settingsPop.classList.toggle('show');
+  popMask.classList.toggle('show', settingsPop.classList.contains('show'));
+};
+popMask.onclick = () => { settingsPop.classList.remove('show'); popMask.classList.remove('show'); };
+document.querySelectorAll('#langSeg button').forEach(b => {
+  b.onclick = () => {
+    LANG = b.dataset.lang;
+    applyI18n();
+    refresh();
+    call('set_language', LANG);
+  };
+});
+
+/* Esc 隐藏窗口；失焦自动隐藏（仅原生模式） */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (settingsPop.classList.contains('show')) { popMask.onclick(); return; }
+    if (!isMock) api.hide_window();
+  }
+});
+window.addEventListener('blur', () => {
+  if (isMock || !api) return;
+  // 刚显示的短窗口内不自动隐藏（无激活显示时 blur 会误触发），
+  // 延迟后再确认焦点确实不在面板上才隐藏
+  setTimeout(() => {
+    if (Date.now() - shownAt < 700) return;
+    if (!document.hasFocus()) api.hide_window();
+  }, 150);
+});
+
+let toastTimer;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+/* ════════════════════════════════════════════════════════════
+   启动：等待 pywebview 注入，超时则进入浏览器 mock 模式
+   ════════════════════════════════════════════════════════════ */
+function boot() {
+  buildFreqButtons();
+  applyI18n();
+  fitCanvas(wave); fitCanvas(chart);
+  setFill(simSlider);
+  refresh();
+  drawWave();
+  api.get_state().then(applySnap);
+}
+
+window.addEventListener('resize', () => { fitCanvas(wave); fitCanvas(chart); refresh(); });
+
+if (window.pywebview && window.pywebview.api) {
+  api = window.pywebview.api;
+  boot();
+} else {
+  window.addEventListener('pywebviewready', () => {
+    if (api) return;
+    api = window.pywebview.api;
+    boot();
+  });
+  setTimeout(() => {
+    if (api) return;
+    isMock = true;
+    api = makeMockApi();
+    document.body.classList.add('browser');
+    boot();
+    toast(t('tMock'));
+  }, 400);
+}
+</script>
+</body>
+</html>
+

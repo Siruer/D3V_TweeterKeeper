@@ -1,0 +1,213 @@
+# -*- coding: utf-8 -*-
+"""pywebview 窗口管理与 JS↔Python 桥。"""
+
+import ctypes
+import json
+import sys
+from pathlib import Path
+
+import webview
+
+try:
+    import win32con
+    import win32gui
+except Exception:
+    win32con = None
+    win32gui = None
+
+from constants import APP_NAME
+from winutil import debug_log, get_system_dpi_scale, get_work_area
+
+# CSS 逻辑像素尺寸。注意：pywebview 的坐标/尺寸参数都是逻辑像素，
+# 它内部会自行乘 DPI 缩放，绝对不能再手动乘 scale（否则窗口会飞到屏幕外）
+PANEL_WIDTH = 396
+PANEL_HEIGHT = 488   # 实测内容高度 486 + 上下边框 2（模拟滑条仅浏览器预览显示，不计入）
+MARGIN = 12
+
+
+def _html_path():
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    return base / "ui" / "index.html"
+
+
+class JsApi:
+    """暴露给前端 window.pywebview.api 的接口；每个动作都回传最新快照。"""
+
+    def __init__(self, app, ui):
+        self._app = app
+        self._ui = ui
+
+    def get_state(self):
+        return self._app.get_runtime_snapshot()
+
+    def set_volume(self, vol):
+        self._app.set_manual_volume(vol)
+        return self._app.get_runtime_snapshot()
+
+    def toggle_mute(self):
+        self._app.toggle_manual_mute()
+        return self._app.get_runtime_snapshot()
+
+    def set_frequency(self, hz):
+        self._app.set_frequency(hz)
+        return self._app.get_runtime_snapshot()
+
+    def set_link_enabled(self, enabled):
+        self._app.set_link_enabled(enabled)
+        return self._app.get_runtime_snapshot()
+
+    def set_link_mode(self, mode):
+        debug_log(f"js set_link_mode({mode!r})")
+        self._app.set_link_mode(mode)
+        snap = self._app.get_runtime_snapshot()
+        debug_log(f"set_link_mode done, eff={snap['effective_volume']}")
+        return snap
+
+    def log_js_error(self, msg):
+        debug_log(f"JS ERROR: {msg}")
+
+    def set_link_curve(self, points, mute_above):
+        self._app.update_link_curve(points, mute_above)
+        return self._app.get_runtime_snapshot()
+
+    def toggle_autostart(self):
+        self._app.toggle_autostart()
+        return self._app.get_runtime_snapshot()
+
+    def set_language(self, lang):
+        self._app.set_language(lang)
+        return self._app.get_runtime_snapshot()
+
+    def enter_silent(self):
+        self._ui.hide()
+        self._app.enter_silent_mode()
+        return self._app.get_runtime_snapshot()
+
+    def hide_window(self):
+        debug_log("hide_window via js")
+        self._ui.hide()
+
+    def quit_app(self):
+        self._app.quit()
+
+
+class WebUI:
+    def __init__(self, app):
+        self.app = app
+        self.window = None
+        self._visible = False
+        self._loaded = False
+        self._hwnd = None
+        self._scale = get_system_dpi_scale()
+
+    def create(self):
+        self.window = webview.create_window(
+            APP_NAME,
+            str(_html_path()),
+            js_api=JsApi(self.app, self),
+            width=PANEL_WIDTH,
+            height=PANEL_HEIGHT,
+            frameless=True,
+            on_top=True,
+            hidden=True,
+            resizable=False,
+            easy_drag=False,
+        )
+        self.window.events.loaded += self._on_loaded
+        return self.window
+
+    def _on_loaded(self):
+        self._loaded = True
+        debug_log("webview page loaded")
+
+    def _move_bottom_right(self):
+        try:
+            # 工作区是物理像素，换算成 pywebview 需要的逻辑像素
+            _, _, right, bottom = get_work_area()
+            lx = int(right / self._scale) - PANEL_WIDTH - MARGIN
+            ly = int(bottom / self._scale) - PANEL_HEIGHT - MARGIN
+            self.window.move(lx, ly)
+        except Exception:
+            pass
+
+    def _find_hwnd(self):
+        if win32gui is None:
+            return None
+        if self._hwnd and win32gui.IsWindow(self._hwnd):
+            return self._hwnd
+        self._hwnd = win32gui.FindWindow(None, APP_NAME) or None
+        return self._hwnd
+
+    def _force_place_and_focus(self):
+        """用 Win32（物理像素）二次校正位置/尺寸，并把窗口抢到前台。"""
+        try:
+            hwnd = self._find_hwnd()
+            if not hwnd:
+                debug_log("panel hwnd not found")
+                return
+            _, _, right, bottom = get_work_area()
+            w = int(PANEL_WIDTH * self._scale)
+            h = int(PANEL_HEIGHT * self._scale)
+            x = right - w - int(MARGIN * self._scale)
+            y = bottom - h - int(MARGIN * self._scale)
+            win32gui.SetWindowPos(hwnd, win32con.HWND_TOPMOST, x, y, w, h, win32con.SWP_SHOWWINDOW)
+            try:
+                # 非前台进程直接 SetForegroundWindow 会被系统拒绝，用 Alt 键技巧解锁
+                ctypes.windll.user32.keybd_event(0x12, 0, 0, 0)
+                win32gui.SetForegroundWindow(hwnd)
+                ctypes.windll.user32.keybd_event(0x12, 0, 2, 0)
+            except Exception:
+                pass
+            debug_log(f"panel placed at ({x},{y}) {w}x{h}")
+        except Exception as exc:
+            debug_log(f"_force_place_and_focus failed: {exc!r}")
+
+    def show(self):
+        if not self.window:
+            return
+        try:
+            self._move_bottom_right()
+            self.window.show()
+            self._force_place_and_focus()
+            self._visible = True
+            # 页面未加载完成时绝不能调 evaluate_js（会无限阻塞）
+            if self._loaded:
+                self.window.evaluate_js("window.tkShown && tkShown()")
+        except Exception as exc:
+            debug_log(f"WebUI.show failed: {exc!r}")
+
+    def hide(self):
+        if not self.window:
+            return
+        try:
+            self.window.hide()
+        except Exception as exc:
+            debug_log(f"WebUI.hide failed: {exc!r}")
+        self._visible = False
+
+    def toggle(self):
+        if self._visible:
+            self.hide()
+        else:
+            self.show()
+
+    def push_state(self, snapshot):
+        if not self.window or not self._visible or not self._loaded:
+            return
+        try:
+            payload = json.dumps(snapshot, ensure_ascii=False)
+            self.window.evaluate_js(f"window.tkPush && tkPush({payload})")
+        except Exception:
+            pass
+
+    def destroy(self):
+        if self.window:
+            try:
+                self.window.destroy()
+            except Exception:
+                pass
+            self.window = None
+
+    def start(self, on_ready):
+        """阻塞运行 webview 主循环（必须在主线程）。"""
+        webview.start(on_ready, private_mode=False)

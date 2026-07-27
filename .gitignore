@@ -10,6 +10,10 @@ __pycache__/
 build/
 dist/
 *.spec
+!TweeterKeeper.spec
+
+# 历史版本归档（仅本地保留，不入仓库）
+archive/
 
 # IDE
 .idea/

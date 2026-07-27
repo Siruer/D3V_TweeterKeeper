@@ -1,0 +1,370 @@
+# -*- coding: utf-8 -*-
+"""核心状态机：联动计算（阶梯 DC / 平滑 PWM）、系统音量监控、热键、静默模式。"""
+
+import ctypes
+import ctypes.wintypes
+import threading
+import time
+
+from audio import (
+    SYSTEM_VOLUME_API_AVAILABLE,
+    AudioEngine,
+    CoInitialize,
+    CoUninitialize,
+    SystemVolumeReader,
+)
+from config import load_config, normalize_points, save_config
+from constants import (
+    DEFAULT_FREQUENCY,
+    DEFAULT_LINK_MUTE_ABOVE,
+    LINK_MODE_SMOOTH,
+    LINK_MODES,
+    REVIVE_HOTKEY_MOD,
+    REVIVE_HOTKEY_VK,
+    SUPPORTED_FREQUENCIES,
+    SUPPORTED_LANGUAGES,
+)
+from winutil import debug_log, get_autostart, set_autostart
+
+
+class TweeterKeeperApp:
+    def __init__(self):
+        self.config = load_config()
+        self.tray = None
+        self.ui = None  # webui.WebUI，由 main 注入
+        self._hotkey_registered = False
+        self._hotkey_lock = threading.Lock()
+        self._hotkey_thread_started = False
+        self._config_lock = threading.RLock()
+        self._stop_event = threading.Event()
+        self._system_volume = None
+        self._system_volume_error = None
+        self._effective_volume = float(self.config["volume"])
+        self._effective_muted = bool(self.config["muted"])
+        self._auto_link_muted = False
+        self._last_tray_active = None
+
+        self.player = AudioEngine()
+        self.player.set_frequency(self.config.get("frequency", DEFAULT_FREQUENCY))
+        self._apply_audio_state(rebuild_tray=False)
+
+    # ── 联动计算 ──────────────────────────────────────────────────────────────
+    def _compute_linked_volume(self, system_volume, points, mute_above, mode):
+        """返回 (auto_muted, volume)。平滑模式做线性插值，音量可为小数。"""
+        if system_volume is None:
+            return False, float(self.config.get("volume", 0))
+        if system_volume > mute_above:
+            return True, 0.0
+
+        pts = normalize_points(points)
+        if not pts:
+            return False, float(self.config.get("volume", 0))
+
+        if mode == LINK_MODE_SMOOTH:
+            if system_volume <= pts[0]["x"]:
+                return False, float(pts[0]["y"])
+            if system_volume >= pts[-1]["x"]:
+                return False, float(pts[-1]["y"])
+            for a, b in zip(pts, pts[1:]):
+                if a["x"] <= system_volume <= b["x"]:
+                    span = b["x"] - a["x"] or 1
+                    t = (system_volume - a["x"]) / span
+                    return False, a["y"] + (b["y"] - a["y"]) * t
+            return False, float(pts[-1]["y"])
+
+        for p in pts:
+            if system_volume <= p["x"]:
+                return False, float(p["y"])
+        return False, float(pts[-1]["y"])
+
+    def _apply_audio_state(self, rebuild_tray=True):
+        with self._config_lock:
+            manual_volume = float(self.config.get("volume", 0))
+            manual_muted = bool(self.config.get("muted", False))
+            smart_enabled = bool(self.config.get("smart_link_enabled", False)) and SYSTEM_VOLUME_API_AVAILABLE
+            points = self.config.get("link_points", [])
+            mute_above = int(self.config.get("link_mute_above", DEFAULT_LINK_MUTE_ABOVE))
+            mode = self.config.get("link_mode")
+            system_volume = self._system_volume
+            prev_effective_muted = self._effective_muted
+
+            if smart_enabled:
+                auto_muted, effective_volume = self._compute_linked_volume(
+                    system_volume, points, mute_above, mode
+                )
+            else:
+                auto_muted, effective_volume = False, manual_volume
+
+            effective_muted = manual_muted or auto_muted
+            self._auto_link_muted = auto_muted
+            self._effective_volume = float(effective_volume)
+            self._effective_muted = bool(effective_muted)
+
+        self.player.set_volume(effective_volume)
+        self.player.set_muted(effective_muted)
+
+        if rebuild_tray or prev_effective_muted != effective_muted:
+            self._rebuild_tray()
+
+    # ── 快照（供前端） ────────────────────────────────────────────────────────
+    def get_runtime_snapshot(self):
+        with self._config_lock:
+            return {
+                "manual_volume": int(self.config.get("volume", 0)),
+                "manual_muted": bool(self.config.get("muted", False)),
+                "frequency": int(self.config.get("frequency", DEFAULT_FREQUENCY)),
+                "frequencies": list(SUPPORTED_FREQUENCIES),
+                "link_enabled": bool(self.config.get("smart_link_enabled", False)) and SYSTEM_VOLUME_API_AVAILABLE,
+                "link_available": SYSTEM_VOLUME_API_AVAILABLE,
+                "link_mode": self.config.get("link_mode"),
+                "link_points": [dict(p) for p in self.config.get("link_points", [])],
+                "link_mute_above": int(self.config.get("link_mute_above", DEFAULT_LINK_MUTE_ABOVE)),
+                "language": self.config.get("language", "zh"),
+                "autostart": bool(self.config.get("autostart", False)),
+                "system_volume": self._system_volume,
+                "system_volume_error": self._system_volume_error,
+                "effective_volume": round(self._effective_volume, 2),
+                "effective_muted": self._effective_muted,
+                "auto_muted": self._auto_link_muted,
+            }
+
+    # ── 前端动作 ──────────────────────────────────────────────────────────────
+    def set_manual_volume(self, vol):
+        with self._config_lock:
+            self.config["volume"] = max(0, min(100, int(vol)))
+            if self.config["muted"] and self.config["volume"] > 0:
+                self.config["muted"] = False
+            save_config(self.config)
+        self._apply_audio_state()
+
+    def toggle_manual_mute(self):
+        with self._config_lock:
+            self.config["muted"] = not self.config.get("muted", False)
+            save_config(self.config)
+        self._apply_audio_state()
+
+    def set_frequency(self, hz):
+        hz = int(hz)
+        if hz not in SUPPORTED_FREQUENCIES:
+            return
+        with self._config_lock:
+            self.config["frequency"] = hz
+            save_config(self.config)
+        self.player.set_frequency(hz)
+        self._apply_audio_state()
+
+    def set_link_enabled(self, enabled):
+        if not SYSTEM_VOLUME_API_AVAILABLE:
+            return False
+        with self._config_lock:
+            self.config["smart_link_enabled"] = bool(enabled)
+            save_config(self.config)
+        self._apply_audio_state()
+        return True
+
+    def set_link_mode(self, mode):
+        if mode not in LINK_MODES:
+            return
+        with self._config_lock:
+            self.config["link_mode"] = mode
+            save_config(self.config)
+        self._apply_audio_state()
+
+    def update_link_curve(self, points, mute_above):
+        with self._config_lock:
+            self.config["link_points"] = normalize_points(points)
+            self.config["link_mute_above"] = max(0, min(100, int(mute_above)))
+            save_config(self.config)
+        self._apply_audio_state()
+
+    def toggle_autostart(self):
+        new_val = not self.config["autostart"]
+        if set_autostart(new_val):
+            with self._config_lock:
+                self.config["autostart"] = new_val
+                save_config(self.config)
+            return True
+        return False
+
+    def set_language(self, lang):
+        if lang not in SUPPORTED_LANGUAGES:
+            return
+        with self._config_lock:
+            self.config["language"] = lang
+            save_config(self.config)
+
+    # ── 系统音量监控线程 ──────────────────────────────────────────────────────
+    def _volume_monitor_loop(self):
+        if not SYSTEM_VOLUME_API_AVAILABLE:
+            return
+
+        try:
+            CoInitialize()
+        except Exception:
+            pass
+
+        try:
+            reader = SystemVolumeReader()
+            while not self._stop_event.is_set():
+                extra_sleep = 0.0
+                try:
+                    current = reader.get_percent()
+                    error_text = None
+                except Exception as exc:
+                    current = None
+                    error_text = str(exc) or exc.__class__.__name__
+                    reader = SystemVolumeReader()
+                    extra_sleep = 1.0
+
+                with self._config_lock:
+                    changed = current != self._system_volume or error_text != self._system_volume_error
+                    self._system_volume = current
+                    self._system_volume_error = error_text
+                    smart_enabled = bool(self.config.get("smart_link_enabled", False))
+
+                if changed or smart_enabled:
+                    self._apply_audio_state(rebuild_tray=False)
+                    if changed:
+                        self._rebuild_tray()
+                        self._notify_ui_refresh()
+
+                sleep_total = 0.5 + extra_sleep
+                end_at = time.time() + sleep_total
+                while not self._stop_event.is_set() and time.time() < end_at:
+                    time.sleep(0.05)
+        finally:
+            try:
+                CoUninitialize()
+            except Exception:
+                pass
+
+    # ── 热键 ──────────────────────────────────────────────────────────────────
+    def _register_hotkey(self):
+        if ctypes.windll.user32.RegisterHotKey(None, 1, REVIVE_HOTKEY_MOD, REVIVE_HOTKEY_VK):
+            self._hotkey_registered = True
+
+    def _unregister_hotkey(self):
+        if self._hotkey_registered:
+            ctypes.windll.user32.UnregisterHotKey(None, 1)
+            self._hotkey_registered = False
+
+    def _hotkey_listener(self):
+        self._register_hotkey()
+        msg = ctypes.wintypes.MSG()
+        while True:
+            ret = ctypes.windll.user32.GetMessageW(ctypes.byref(msg), None, 0, 0)
+            if ret == 0 or ret == -1:
+                break
+            if msg.message == 0x0312 and msg.wParam == 1:
+                self._exit_silent_mode()
+        with self._hotkey_lock:
+            self._hotkey_thread_started = False
+
+    def _start_hotkey_listener(self):
+        with self._hotkey_lock:
+            if self._hotkey_thread_started:
+                return
+            self._hotkey_thread_started = True
+        threading.Thread(target=self._hotkey_listener, daemon=True).start()
+
+    # ── 静默模式 ──────────────────────────────────────────────────────────────
+    def enter_silent_mode(self):
+        with self._config_lock:
+            self.config["silent_mode"] = True
+            save_config(self.config)
+        if self.tray:
+            self.tray.visible = False
+        self._start_hotkey_listener()
+
+    def _exit_silent_mode(self):
+        with self._config_lock:
+            self.config["silent_mode"] = False
+            save_config(self.config)
+        self._unregister_hotkey()
+        if self.tray:
+            self.tray.visible = True
+
+    # ── 托盘与 UI 协作 ────────────────────────────────────────────────────────
+    def _notify_ui_refresh(self):
+        if self.ui:
+            self.ui.push_state(self.get_runtime_snapshot())
+
+    def _rebuild_tray(self):
+        active = not self._effective_muted
+        if self.tray and self._last_tray_active != active:
+            self._last_tray_active = active
+            self.tray.update_icon(active=active)
+
+    def on_tray_left_click(self):
+        # 托盘消息泵线程绝不能被 webview 调用阻塞，全部异步派发
+        threading.Thread(target=self._ui_toggle_safe, daemon=True).start()
+
+    def on_tray_open_panel(self):
+        threading.Thread(target=self._ui_show_safe, daemon=True).start()
+
+    def on_tray_quit(self):
+        threading.Thread(target=self.quit, daemon=True).start()
+
+    def tray_menu_labels(self):
+        if self.config.get("language") == "en":
+            return {"open": "Open panel", "quit": "Quit"}
+        return {"open": "打开面板", "quit": "退出"}
+
+    def _ui_toggle_safe(self):
+        try:
+            if self.ui:
+                self.ui.toggle()
+        except Exception as exc:
+            debug_log(f"ui.toggle failed: {exc!r}")
+
+    def _ui_show_safe(self):
+        try:
+            if self.ui:
+                self.ui.show()
+        except Exception as exc:
+            debug_log(f"ui.show failed: {exc!r}")
+
+    # ── 生命周期 ──────────────────────────────────────────────────────────────
+    def start_background(self):
+        """在 webview 主循环启动后调用：音频、监控线程、托盘线程。"""
+        try:
+            with self._config_lock:
+                self.config["autostart"] = get_autostart()
+
+            self.player.start()
+            threading.Thread(target=self._volume_monitor_loop, daemon=True).start()
+            threading.Thread(target=self._run_tray, daemon=True).start()
+            debug_log("background started")
+
+            # 启动时展示一次面板：既是入口反馈，也确保 WebView2 完成初始化
+            if not self.config.get("silent_mode", False):
+                self._ui_show_safe()
+        except Exception as exc:
+            debug_log(f"start_background failed: {exc!r}")
+
+    def _run_tray(self):
+        from tray import Win32TrayIcon
+
+        self.tray = Win32TrayIcon(self, active=not self._effective_muted)
+        if self.config.get("silent_mode", False):
+            def on_setup(tray):
+                tray.visible = False
+                self._start_hotkey_listener()
+            self.tray.run(setup=on_setup)
+        else:
+            self.tray.run()
+
+    def quit(self):
+        debug_log("quit requested")
+        self._stop_event.set()
+        try:
+            self.player.stop()
+        except Exception as exc:
+            debug_log(f"player.stop failed: {exc!r}")
+        self._unregister_hotkey()
+        with self._config_lock:
+            save_config(self.config)
+        if self.tray:
+            self.tray.stop()
+        if self.ui:
+            self.ui.destroy()
