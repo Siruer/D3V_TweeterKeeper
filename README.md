@@ -4,6 +4,10 @@
 
 ![platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue) ![python](https://img.shields.io/badge/python-3.11-green) ![ui](https://img.shields.io/badge/UI-pywebview%20%C2%B7%20Fluent%202-60CDFF)
 
+<p align="center">
+  <img src="docs/screenshots/panel-v2.png" width="396" alt="TweeterKeeper 控制面板">
+</p>
+
 ## 背景
 
 部分有源音箱在检测不到高频信号时会让高音单元进入休眠，再次出声时有延迟或丢失开头的瞬态。解决办法就是让音箱始终收到一个人耳听不见的高频正弦波，保持高音单元常驻工作。
