@@ -1,5 +1,7 @@
 # TweeterKeeper
 
+**中文** | [English](README.en.md)
+
 > D3V / Genelec 等有源音箱**高音单元（Tweeter）保活工具** —— 持续播放人耳听不到的高频信号（≥20kHz），防止音箱在静音时让高音单元休眠/断开。
 
 ![platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue) ![python](https://img.shields.io/badge/python-3.11-green) ![ui](https://img.shields.io/badge/UI-pywebview%20%C2%B7%20Fluent%202-60CDFF)
