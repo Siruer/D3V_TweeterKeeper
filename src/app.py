@@ -37,6 +37,9 @@ class TweeterKeeperApp:
         self._hotkey_thread_started = False
         self._config_lock = threading.RLock()
         self._stop_event = threading.Event()
+        self._quitting = False
+        self._save_timer = None
+        self._save_lock = threading.Lock()
         self._system_volume = None
         self._system_volume_error = None
         self._effective_volume = float(self.config["volume"])
@@ -45,8 +48,31 @@ class TweeterKeeperApp:
         self._last_tray_active = None
 
         self.player = AudioEngine()
+        self.player.on_restart = self._on_audio_restart
         self.player.set_frequency(self.config.get("frequency", DEFAULT_FREQUENCY))
         self._apply_audio_state(rebuild_tray=False)
+
+    def _on_audio_restart(self, ok, was_active, stalled):
+        debug_log(f"audio stream restarted: ok={ok} was_active={was_active} stalled={stalled}")
+
+    # ── 配置存盘（防抖，避免拖动滑条时高频写盘） ──────────────────────────────
+    def _schedule_save(self, delay=0.4):
+        with self._save_lock:
+            if self._save_timer is not None:
+                self._save_timer.cancel()
+            self._save_timer = threading.Timer(delay, self._flush_save)
+            self._save_timer.daemon = True
+            self._save_timer.start()
+
+    def _flush_save(self):
+        with self._config_lock:
+            save_config(self.config)
+
+    def _cancel_pending_save(self):
+        with self._save_lock:
+            if self._save_timer is not None:
+                self._save_timer.cancel()
+                self._save_timer = None
 
     # ── 联动计算 ──────────────────────────────────────────────────────────────
     def _compute_linked_volume(self, system_volume, points, mute_above, mode):
@@ -134,8 +160,9 @@ class TweeterKeeperApp:
             self.config["volume"] = max(0, min(100, int(vol)))
             if self.config["muted"] and self.config["volume"] > 0:
                 self.config["muted"] = False
-            save_config(self.config)
+        # 音量立即应用到音频引擎；磁盘写入防抖合并，避免拖动时高频写盘
         self._apply_audio_state()
+        self._schedule_save()
 
     def toggle_manual_mute(self):
         with self._config_lock:
@@ -223,7 +250,10 @@ class TweeterKeeperApp:
                     smart_enabled = bool(self.config.get("smart_link_enabled", False))
 
                 if changed or smart_enabled:
-                    self._apply_audio_state(rebuild_tray=False)
+                    try:
+                        self._apply_audio_state(rebuild_tray=False)
+                    except Exception as exc:
+                        debug_log(f"_apply_audio_state failed in monitor: {exc!r}")
                     if changed:
                         self._rebuild_tray()
                         self._notify_ui_refresh()
@@ -242,6 +272,8 @@ class TweeterKeeperApp:
     def _register_hotkey(self):
         if ctypes.windll.user32.RegisterHotKey(None, 1, REVIVE_HOTKEY_MOD, REVIVE_HOTKEY_VK):
             self._hotkey_registered = True
+        else:
+            debug_log("RegisterHotKey failed (revive hotkey may be occupied)")
 
     def _unregister_hotkey(self):
         if self._hotkey_registered:
@@ -251,14 +283,19 @@ class TweeterKeeperApp:
     def _hotkey_listener(self):
         self._register_hotkey()
         msg = ctypes.wintypes.MSG()
-        while True:
-            ret = ctypes.windll.user32.GetMessageW(ctypes.byref(msg), None, 0, 0)
-            if ret == 0 or ret == -1:
-                break
-            if msg.message == 0x0312 and msg.wParam == 1:
-                self._exit_silent_mode()
-        with self._hotkey_lock:
-            self._hotkey_thread_started = False
+        try:
+            while True:
+                ret = ctypes.windll.user32.GetMessageW(ctypes.byref(msg), None, 0, 0)
+                if ret == 0 or ret == -1:
+                    break
+                if msg.message == 0x0312 and msg.wParam == 1:
+                    self._exit_silent_mode()
+                    break  # 唤回后结束本监听线程，下次进入静默会重新注册热键
+        finally:
+            # 在注册热键的同一线程注销（线程亲和性要求），并复位启动标志
+            self._unregister_hotkey()
+            with self._hotkey_lock:
+                self._hotkey_thread_started = False
 
     def _start_hotkey_listener(self):
         with self._hotkey_lock:
@@ -355,7 +392,12 @@ class TweeterKeeperApp:
             self.tray.run()
 
     def quit(self):
+        with self._save_lock:
+            if self._quitting:
+                return
+            self._quitting = True
         debug_log("quit requested")
+        self._cancel_pending_save()
         self._stop_event.set()
         try:
             self.player.stop()

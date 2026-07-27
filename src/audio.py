@@ -2,6 +2,7 @@
 """音频层：正弦波引擎（sounddevice/WASAPI）与系统音量读取（pycaw）。"""
 
 import math
+import threading
 
 import numpy as np
 import sounddevice as sd
@@ -25,7 +26,13 @@ except Exception:
 
 
 class AudioEngine:
-    """持续输出指定频率正弦波；音量支持小数百分比（PWM 平滑联动需要）。"""
+    """持续输出指定频率正弦波；音量支持小数百分比（PWM 平滑联动需要）。
+
+    内置看门狗：设备切换 / 睡眠唤醒 / 被独占 / 驱动重启等导致输出流停摆时，
+    自动重建流（打开当前默认设备），无需重启程序即可恢复。
+    """
+
+    WATCHDOG_INTERVAL = 3.0  # 秒；心跳未推进即判定流已死
 
     def __init__(self):
         self._volume = 0.10
@@ -34,35 +41,119 @@ class AudioEngine:
         self._phase = 0.0
         self._frequency = float(DEFAULT_FREQUENCY)
         self._phase_inc = 2.0 * math.pi * self._frequency / SAMPLE_RATE
+        self._cb_count = 0                 # 回调心跳：设备存活时持续自增
+        self._lock = threading.RLock()
+        self._running = False
+        self._stop_watchdog = threading.Event()
+        self._watchdog_thread = None
+        self.on_restart = None             # 可选回调 (ok, was_active, stalled)，用于日志
 
     def _callback(self, outdata: np.ndarray, frames: int, time_info, status):
-        if self._muted or self._volume == 0.0:
-            outdata[:] = 0
-            return
+        # 心跳无条件自增；异常绝不外抛（否则 PortAudio 会 abort 整个流）
+        self._cb_count += 1
+        try:
+            if self._muted or self._volume == 0.0:
+                outdata[:] = 0
+                return
+            amp = self._volume * 0.7071
+            phases = self._phase + self._phase_inc * np.arange(frames)
+            mono = (amp * np.sin(phases)).astype(np.float32)
+            self._phase = math.fmod(self._phase + self._phase_inc * frames, 2.0 * math.pi)
+            outdata[:, 0] = mono
+            outdata[:, 1] = mono
+        except Exception:
+            try:
+                outdata[:] = 0
+            except Exception:
+                pass
 
-        amp = self._volume * 0.7071
-        phases = self._phase + self._phase_inc * np.arange(frames)
-        mono = (amp * np.sin(phases)).astype(np.float32)
-        self._phase = math.fmod(self._phase + self._phase_inc * frames, 2.0 * math.pi)
-
-        outdata[:, 0] = mono
-        outdata[:, 1] = mono
-
-    def start(self):
-        self._stream = sd.OutputStream(
+    def _open_stream(self):
+        stream = sd.OutputStream(
             samplerate=SAMPLE_RATE,
             channels=CHANNELS,
             dtype="float32",
             blocksize=BLOCKSIZE,
             callback=self._callback,
         )
-        self._stream.start()
+        stream.start()
+        return stream
+
+    def _close_stream_locked(self):
+        if self._stream is not None:
+            try:
+                self._stream.abort()
+            except Exception:
+                pass
+            try:
+                self._stream.close()
+            except Exception:
+                pass
+            self._stream = None
+
+    def start(self):
+        with self._lock:
+            self._running = True
+            self._close_stream_locked()
+            self._stream = self._open_stream()
+        self._stop_watchdog.clear()
+        if self._watchdog_thread is None or not self._watchdog_thread.is_alive():
+            self._watchdog_thread = threading.Thread(target=self._watchdog_loop, daemon=True)
+            self._watchdog_thread.start()
+
+    def restart(self):
+        """重建输出流；失败时兜底重置 PortAudio 再试一次（应对睡眠唤醒）。"""
+        with self._lock:
+            if not self._running:
+                return False
+            self._close_stream_locked()
+            self._phase = 0.0
+            try:
+                self._stream = self._open_stream()
+                return True
+            except Exception:
+                self._stream = None
+            try:
+                sd._terminate()
+                sd._initialize()
+            except Exception:
+                pass
+            try:
+                self._stream = self._open_stream()
+                return True
+            except Exception:
+                self._stream = None
+                return False
+
+    def _watchdog_loop(self):
+        last_count = None
+        while not self._stop_watchdog.wait(self.WATCHDOG_INTERVAL):
+            with self._lock:
+                if not self._running:
+                    continue
+                stream = self._stream
+                count = self._cb_count
+                try:
+                    active = stream is not None and stream.active
+                except Exception:
+                    active = False
+
+            stalled = (last_count is not None and count == last_count)
+            last_count = count
+
+            if not active or stalled:
+                ok = self.restart()
+                if self.on_restart:
+                    try:
+                        self.on_restart(ok, active, stalled)
+                    except Exception:
+                        pass
+                last_count = self._cb_count  # 重建后重置基准，避免连续误判
 
     def stop(self):
-        if self._stream:
-            self._stream.stop()
-            self._stream.close()
-            self._stream = None
+        self._running = False
+        self._stop_watchdog.set()
+        with self._lock:
+            self._close_stream_locked()
 
     def set_volume(self, vol_pct):
         self._volume = max(0.0, min(100.0, float(vol_pct))) / 100.0
