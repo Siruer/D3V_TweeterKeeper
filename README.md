@@ -22,7 +22,7 @@
 
 ## 安装使用
 
-到 [Releases](https://github.com/Siruer/D3V_Keeper/releases) 下载最新的 `TweeterKeeper.exe`，双击即可运行（首次运行会在托盘出现图标并弹出控制面板）。
+到 [Releases](https://github.com/Siruer/D3V_TweeterKeeper/releases) 下载最新的 `TweeterKeeper.exe`，双击即可运行（首次运行会在托盘出现图标并弹出控制面板）。
 
 > 依赖 Windows 自带的 WebView2 运行时（Win10/11 通常已内置；若缺失，从微软官网安装 Evergreen 版即可）。
 
