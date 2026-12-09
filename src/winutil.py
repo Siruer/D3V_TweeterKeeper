@@ -74,6 +74,21 @@ def acquire_single_instance():
     return ctypes.windll.kernel32.GetLastError() != 183
 
 
+def signal_existing_instance():
+    """让已运行的实例弹出面板（双击 exe 也能唤回）；找不到窗口返回 False。"""
+    try:
+        import win32gui
+
+        msg = win32gui.RegisterWindowMessage(f"{APP_NAME}_ShowPanel")
+        hwnd = win32gui.FindWindow(f"{APP_NAME}_TrayWindow", None)
+        if hwnd:
+            win32gui.PostMessage(hwnd, msg, 0, 0)
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def _autostart_command():
     if getattr(sys, "frozen", False):
         return sys.executable

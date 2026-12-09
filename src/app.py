@@ -46,14 +46,31 @@ class TweeterKeeperApp:
         self._effective_muted = bool(self.config["muted"])
         self._auto_link_muted = False
         self._last_tray_active = None
+        self._system_reader_reset = False
 
         self.player = AudioEngine()
         self.player.on_restart = self._on_audio_restart
         self.player.set_frequency(self.config.get("frequency", DEFAULT_FREQUENCY))
         self._apply_audio_state(rebuild_tray=False)
 
-    def _on_audio_restart(self, ok, was_active, stalled):
-        debug_log(f"audio stream restarted: ok={ok} was_active={was_active} stalled={stalled}")
+    def _on_audio_restart(self, ok, was_active, stalled, reason="unknown"):
+        debug_log(f"audio stream restarted: ok={ok} was_active={was_active} stalled={stalled} reason={reason}")
+
+    def on_system_resume(self):
+        """睡眠唤醒：默认设备、COM 端点、音频流都可能失效，全部强制重建。"""
+        debug_log("system resume detected")
+        with self._config_lock:
+            self._system_volume = None
+            self._system_volume_error = None
+        self._system_reader_reset = True
+        try:
+            self.player.restart()
+        except Exception as exc:
+            debug_log(f"player.restart on resume failed: {exc!r}")
+        self._apply_audio_state()
+
+    def is_quitting(self):
+        return self._quitting
 
     # ── 配置存盘（防抖，避免拖动滑条时高频写盘） ──────────────────────────────
     def _schedule_save(self, delay=0.4):
@@ -232,8 +249,19 @@ class TweeterKeeperApp:
 
         try:
             reader = SystemVolumeReader()
+            ticks = 0
             while not self._stop_event.is_set():
                 extra_sleep = 0.0
+                if self._system_reader_reset:
+                    self._system_reader_reset = False
+                    reader = SystemVolumeReader()
+                ticks += 1
+                if ticks % 20 == 0:
+                    # 静默模式下热键是唯一唤回途径，线程退出后必须自动补回
+                    with self._hotkey_lock:
+                        started = self._hotkey_thread_started
+                    if self.config.get("silent_mode") and not started:
+                        self._start_hotkey_listener()
                 try:
                     current = reader.get_percent()
                     error_text = None

@@ -25,6 +25,15 @@ except Exception:
     SYSTEM_VOLUME_API_AVAILABLE = False
 
 
+def default_output_signature():
+    """当前默认输出设备签名；睡眠唤醒后默认设备常被系统切换，靠它发现。"""
+    try:
+        info = sd.query_devices(kind="output")
+        return f"{info.get('name', '')}|{info.get('hostapi', '')}"
+    except Exception:
+        return None
+
+
 class AudioEngine:
     """持续输出指定频率正弦波；音量支持小数百分比（PWM 平滑联动需要）。
 
@@ -42,6 +51,7 @@ class AudioEngine:
         self._frequency = float(DEFAULT_FREQUENCY)
         self._phase_inc = 2.0 * math.pi * self._frequency / SAMPLE_RATE
         self._cb_count = 0                 # 回调心跳：设备存活时持续自增
+        self._device_sig = None            # 打开流时的默认设备签名
         self._lock = threading.RLock()
         self._running = False
         self._stop_watchdog = threading.Event()
@@ -49,11 +59,11 @@ class AudioEngine:
         self.on_restart = None             # 可选回调 (ok, was_active, stalled)，用于日志
 
     def _callback(self, outdata: np.ndarray, frames: int, time_info, status):
-        # 心跳无条件自增；异常绝不外抛（否则 PortAudio 会 abort 整个流）
-        self._cb_count += 1
+        # 心跳只统计"成功产出"的回调：持续异常会被看门狗判为停摆并重建流
         try:
             if self._muted or self._volume == 0.0:
                 outdata[:] = 0
+                self._cb_count += 1
                 return
             amp = self._volume * 0.7071
             phases = self._phase + self._phase_inc * np.arange(frames)
@@ -61,6 +71,7 @@ class AudioEngine:
             self._phase = math.fmod(self._phase + self._phase_inc * frames, 2.0 * math.pi)
             outdata[:, 0] = mono
             outdata[:, 1] = mono
+            self._cb_count += 1
         except Exception:
             try:
                 outdata[:] = 0
@@ -95,6 +106,7 @@ class AudioEngine:
             self._running = True
             self._close_stream_locked()
             self._stream = self._open_stream()
+            self._device_sig = default_output_signature()
         self._stop_watchdog.clear()
         if self._watchdog_thread is None or not self._watchdog_thread.is_alive():
             self._watchdog_thread = threading.Thread(target=self._watchdog_loop, daemon=True)
@@ -109,6 +121,7 @@ class AudioEngine:
             self._phase = 0.0
             try:
                 self._stream = self._open_stream()
+                self._device_sig = default_output_signature()
                 return True
             except Exception:
                 self._stream = None
@@ -119,6 +132,7 @@ class AudioEngine:
                 pass
             try:
                 self._stream = self._open_stream()
+                self._device_sig = default_output_signature()
                 return True
             except Exception:
                 self._stream = None
@@ -132,6 +146,7 @@ class AudioEngine:
                     continue
                 stream = self._stream
                 count = self._cb_count
+                device_sig = self._device_sig
                 try:
                     active = stream is not None and stream.active
                 except Exception:
@@ -139,12 +154,20 @@ class AudioEngine:
 
             stalled = (last_count is not None and count == last_count)
             last_count = count
+            current_sig = default_output_signature()
+            device_changed = bool(device_sig) and bool(current_sig) and current_sig != device_sig
 
-            if not active or stalled:
+            if not active or stalled or device_changed:
+                if not active:
+                    reason = "inactive"
+                elif stalled:
+                    reason = "stalled"
+                else:
+                    reason = "device-changed"
                 ok = self.restart()
                 if self.on_restart:
                     try:
-                        self.on_restart(ok, active, stalled)
+                        self.on_restart(ok, active, stalled, reason)
                     except Exception:
                         pass
                 last_count = self._cb_count  # 重建后重置基准，避免连续误判

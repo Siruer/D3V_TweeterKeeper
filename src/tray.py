@@ -34,6 +34,10 @@ def make_icon(active=True):
 class Win32TrayIcon:
     WM_TRAY = 0x8001
     WM_UPDATE_ICON = 0x8002
+    WM_POWERBROADCAST = 0x0218
+    PBT_APMRESUMEAUTOMATIC = 0x0012
+    PBT_APMRESUMESUSPEND = 0x0007
+    SHOW_MESSAGE_NAME = f"{APP_NAME}_ShowPanel"
 
     def __init__(self, app, title=APP_NAME, active=True):
         if not WIN32_TRAY_AVAILABLE:
@@ -177,6 +181,21 @@ class Win32TrayIcon:
         self._apply_icon_state(bool(wparam))
         return 0
 
+    def _on_power_broadcast(self, hwnd, msg, wparam, lparam):
+        if wparam in (self.PBT_APMRESUMEAUTOMATIC, self.PBT_APMRESUMESUSPEND):
+            try:
+                self.app.on_system_resume()
+            except Exception:
+                pass
+        return True
+
+    def _on_show_panel(self, hwnd, msg, wparam, lparam):
+        try:
+            self.app.on_tray_open_panel()
+        except Exception:
+            pass
+        return 0
+
     def _on_destroy(self, hwnd, msg, wparam, lparam):
         try:
             self.hide()
@@ -187,11 +206,14 @@ class Win32TrayIcon:
 
     def run(self, setup=None):
         self._taskbar_restart = win32gui.RegisterWindowMessage("TaskbarCreated")
+        self._show_message = win32gui.RegisterWindowMessage(self.SHOW_MESSAGE_NAME)
         message_map = {
             self.WM_TRAY: self._on_notify,
             self.WM_UPDATE_ICON: self._on_update_icon,
             win32con.WM_DESTROY: self._on_destroy,
             self._taskbar_restart: self._on_taskbar_restart,
+            self.WM_POWERBROADCAST: self._on_power_broadcast,
+            self._show_message: self._on_show_panel,
         }
 
         hinst = win32api.GetModuleHandle(None)

@@ -3,7 +3,9 @@
 
 import ctypes
 import json
+import queue
 import sys
+import threading
 from pathlib import Path
 
 import webview
@@ -99,6 +101,10 @@ class WebUI:
         self._loaded = False
         self._hwnd = None
         self._scale = get_system_dpi_scale()
+        # 推送走独立队列：evaluate_js 一旦被卡死的 WebView2 挂住，也只堵这一个
+        # 线程，不会拖死音量监控/联动线程。
+        self._push_queue = queue.Queue(maxsize=1)
+        threading.Thread(target=self._push_loop, daemon=True).start()
 
     def create(self):
         self.window = webview.create_window(
@@ -195,10 +201,32 @@ class WebUI:
         if not self.window or not self._visible or not self._loaded:
             return
         try:
-            payload = json.dumps(snapshot, ensure_ascii=False)
-            self.window.evaluate_js(f"window.tkPush && tkPush({payload})")
+            try:
+                self._push_queue.get_nowait()  # 丢掉过期快照，只送最新一份
+            except queue.Empty:
+                pass
+            self._push_queue.put_nowait(snapshot)
         except Exception:
             pass
+
+    def _push_loop(self):
+        while True:
+            snapshot = self._push_queue.get()
+            window = self.window
+            if not window or not self._visible or not self._loaded:
+                continue
+            try:
+                payload = json.dumps(snapshot, ensure_ascii=False)
+                window.evaluate_js(f"window.tkPush && tkPush({payload})")
+            except Exception:
+                pass
+
+    def prepare_restart(self):
+        """webview 崩溃后重建前清状态。"""
+        self.destroy()
+        self._loaded = False
+        self._visible = False
+        self._hwnd = None
 
     def destroy(self):
         if self.window:
