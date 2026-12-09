@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 """Win32 托盘图标：左键/右键回调交由 App 处理。"""
 
+import threading
+import time
+
 from PIL import Image, ImageDraw
 
 from constants import APP_NAME, CONFIG_DIR, TRAY_ICON_ACTIVE_FILE, TRAY_ICON_INACTIVE_FILE
@@ -52,6 +55,7 @@ class Win32TrayIcon:
         self._current_active = None
         self._active_hicon = None
         self._inactive_hicon = None
+        self._last_click = 0.0
 
     @property
     def visible(self):
@@ -147,7 +151,11 @@ class Win32TrayIcon:
 
     def _on_notify(self, hwnd, msg, wparam, lparam):
         if lparam == win32con.WM_LBUTTONUP:
-            self.app.on_tray_left_click()
+            # 双击会产生两次 LBUTTONUP，去抖避免面板开了又立刻关
+            now = time.time()
+            if now - self._last_click >= 0.35:
+                self._last_click = now
+                self.app.on_tray_left_click()
         elif lparam in (win32con.WM_RBUTTONUP, win32con.WM_CONTEXTMENU):
             self._show_menu()
         return 0
@@ -183,11 +191,15 @@ class Win32TrayIcon:
 
     def _on_power_broadcast(self, hwnd, msg, wparam, lparam):
         if wparam in (self.PBT_APMRESUMEAUTOMATIC, self.PBT_APMRESUMESUSPEND):
-            try:
-                self.app.on_system_resume()
-            except Exception:
-                pass
+            # 重建音频流可能耗时，不能在托盘消息泵线程里同步做
+            threading.Thread(target=self._safe_resume, daemon=True).start()
         return True
+
+    def _safe_resume(self):
+        try:
+            self.app.on_system_resume()
+        except Exception:
+            pass
 
     def _on_show_panel(self, hwnd, msg, wparam, lparam):
         try:

@@ -2,6 +2,8 @@
 """配置读写、归一化与旧版本迁移。"""
 
 import json
+import os
+import tempfile
 
 from constants import (
     CONFIG_DIR,
@@ -104,7 +106,18 @@ def load_config():
 def save_config(cfg):
     try:
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-        with open(CONFIG_FILE, "w", encoding="utf-8") as f:
-            json.dump(normalize_config(cfg), f, indent=2, ensure_ascii=False)
+        data = json.dumps(normalize_config(cfg), indent=2, ensure_ascii=False)
+        # 原子写：先写临时文件再替换，避免写一半崩溃/断电把配置写坏
+        fd, tmp_path = tempfile.mkstemp(prefix="config.", suffix=".tmp", dir=str(CONFIG_DIR))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(data)
+            os.replace(tmp_path, CONFIG_FILE)
+        finally:
+            try:
+                if os.path.exists(tmp_path):
+                    os.remove(tmp_path)
+            except OSError:
+                pass
     except Exception:
         pass

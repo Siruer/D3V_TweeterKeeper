@@ -197,6 +197,9 @@ class WebUI:
         else:
             self.show()
 
+    def is_visible(self):
+        return self._visible
+
     def push_state(self, snapshot):
         if not self.window or not self._visible or not self._loaded:
             return

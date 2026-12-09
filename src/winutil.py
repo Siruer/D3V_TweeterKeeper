@@ -3,6 +3,7 @@
 
 import ctypes
 import ctypes.wintypes
+import os
 import sys
 import time
 import winreg
@@ -12,12 +13,20 @@ from constants import APP_NAME, CONFIG_DIR, REG_KEY
 
 SYSTEM_AWARE_CONTEXT = ctypes.c_void_p(-2)
 
+LOG_MAX_BYTES = 1024 * 1024
+
 
 def debug_log(msg):
     """追加写入 %APPDATA%/TweeterKeeper/debug.log，用于排查打包后的问题。"""
     try:
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-        with open(CONFIG_DIR / "debug.log", "a", encoding="utf-8") as f:
+        log_path = CONFIG_DIR / "debug.log"
+        try:
+            if log_path.stat().st_size > LOG_MAX_BYTES:
+                os.replace(log_path, CONFIG_DIR / "debug.log.1")
+        except OSError:
+            pass
+        with open(log_path, "a", encoding="utf-8") as f:
             f.write(f"[{time.strftime('%m-%d %H:%M:%S')}] {msg}\n")
     except Exception:
         pass

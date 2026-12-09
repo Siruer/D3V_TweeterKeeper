@@ -4,7 +4,6 @@
 import ctypes
 import ctypes.wintypes
 import threading
-import time
 
 from audio import (
     SYSTEM_VOLUME_API_AVAILABLE,
@@ -286,10 +285,13 @@ class TweeterKeeperApp:
                         self._rebuild_tray()
                         self._notify_ui_refresh()
 
-                sleep_total = 0.5 + extra_sleep
-                end_at = time.time() + sleep_total
-                while not self._stop_event.is_set() and time.time() < end_at:
-                    time.sleep(0.05)
+                try:
+                    panel_open = bool(self.ui and self.ui.is_visible())
+                except Exception:
+                    panel_open = False
+                # 面板关闭且没开联动时，没必要每 0.5 秒读一次系统音量
+                interval = 0.5 if (smart_enabled or panel_open) else 2.0
+                self._stop_event.wait(interval + extra_sleep)
         finally:
             try:
                 CoUninitialize()
