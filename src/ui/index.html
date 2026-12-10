@@ -247,7 +247,11 @@
     font-size: 11px; font-family: inherit; cursor: pointer;
   }
   .lang-seg button.active { background: var(--accent); color: var(--text-on-accent); font-weight: 600; }
-  .skin-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px; max-height:170px; overflow-y:auto; margin:2px 0 10px; }
+  .skin-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px; max-height:170px; overflow-y:auto; margin:2px 0 10px; scrollbar-width:thin; scrollbar-color:var(--stroke-ctrl) transparent; }
+  .skin-grid::-webkit-scrollbar { width: 8px; }
+  .skin-grid::-webkit-scrollbar-track { background: transparent; }
+  .skin-grid::-webkit-scrollbar-thumb { background: var(--stroke-ctrl); border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
+  .skin-grid::-webkit-scrollbar-thumb:hover { background: var(--text-tertiary); background-clip: padding-box; }
   .skin-item {
     display:flex; align-items:center; gap:6px; padding:4px 6px; cursor:pointer;
     border:1px solid var(--stroke-card); border-radius:4px; background:var(--bg-layer);
