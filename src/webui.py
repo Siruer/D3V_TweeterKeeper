@@ -3,9 +3,11 @@
 
 import ctypes
 import json
+import os
 import queue
 import sys
 import threading
+import time
 from pathlib import Path
 
 import webview
@@ -173,6 +175,7 @@ class WebUI:
             self._move_bottom_right()
             self.window.show()
             self._force_place_and_focus()
+            threading.Timer(0.35, self._ensure_frame).start()
             self._visible = True
             if self._loaded:
                 self.window.evaluate_js("window.tkShown && tkShown()")
@@ -197,25 +200,78 @@ class WebUI:
             return None
         if self._hwnd and win32gui.IsWindow(self._hwnd):
             return self._hwnd
-        self._hwnd = win32gui.FindWindow(None, APP_NAME) or None
+        # 只认本进程的窗口：防止把区域/属性打到别的同名窗口上
+        try:
+            pid = os.getpid()
+            found = []
+
+            def _cb(h, _):
+                try:
+                    if win32gui.GetWindowText(h) == APP_NAME and \
+                            win32gui.GetWindowThreadProcessId(h)[1] == pid:
+                        found.append(h)
+                except Exception:
+                    pass
+                return True
+
+            win32gui.EnumWindows(_cb, None)
+            self._hwnd = found[0] if found else (win32gui.FindWindow(None, APP_NAME) or None)
+        except Exception:
+            self._hwnd = win32gui.FindWindow(None, APP_NAME) or None
         return self._hwnd
+
+    def _region_ok(self, hwnd, radius):
+        """校验圆角区域真的挂上了：顶边首个保留像素 x 应≈radius。"""
+        try:
+            gdi32 = ctypes.windll.gdi32
+            user32 = ctypes.windll.user32
+            probe = gdi32.CreateRectRgn(0, 0, 0, 0)
+            if not probe:
+                return True
+            try:
+                if user32.GetWindowRgn(hwnd, probe) != 3:  # COMPLEXREGION 才算有圆角
+                    return False
+                for x in range(0, radius + 4):
+                    if gdi32.PtInRegion(probe, x, 0):
+                        return x >= radius - 2
+                return False
+            finally:
+                gdi32.DeleteObject(probe)
+        except Exception:
+            return True
 
     def _apply_round_region(self, hwnd, width_px, height_px):
         """用窗口区域（SetWindowRgn）把窗口裁成圆角：物理上就是圆的，
         圆角外不存在窗口，也就不可能出现白色块/透明合成翻车。
-        注意：CreateRoundRectRgn 的最后两个参数是圆角椭圆的"直径"而非半径，
-        要得到半径为 r 的圆角必须传 2r；且 r 必须换算自 Panel 的 CSS 圆角
+        注意 1：CreateRoundRectRgn 的最后两个参数是圆角椭圆的"直径"而非半径，
+        要得到半径为 r 的圆角必须传 2r；r 必须换算自 Panel 的 CSS 圆角
         （同一个 scale）。两者不一致时系统边框线与 CSS 边框线会错开，
-        圆角处看起来就是"两个耳朵"。"""
+        圆角处看起来就是"两个耳朵"。
+        注意 2：窗口刚显示/DWM 过渡期间 SetWindowRgn 可能偶发失败（返回 0，
+        窗口保持方块，在关掉系统圆角的 Win11 上就是"锐角"）。因此必须检查
+        返回值、校验形状并重试；仍失败时由 _ensure_frame 稍后补刀。"""
+        radius = max(6, int(round(PANEL_RADIUS * self._scale)))
         try:
-            radius = max(6, int(round(PANEL_RADIUS * self._scale)))
             gdi32 = ctypes.windll.gdi32
             user32 = ctypes.windll.user32
-            rgn = gdi32.CreateRoundRectRgn(0, 0, width_px + 1, height_px + 1, radius * 2, radius * 2)
-            if rgn:
-                user32.SetWindowRgn(hwnd, rgn, True)
+            for _ in range(4):
+                rgn = gdi32.CreateRoundRectRgn(0, 0, width_px + 1, height_px + 1,
+                                               radius * 2, radius * 2)
+                if not rgn:
+                    time.sleep(0.03)
+                    continue
+                if not user32.SetWindowRgn(hwnd, rgn, True):
+                    gdi32.DeleteObject(rgn)  # 失败时区域仍归调用方，须自行释放
+                    time.sleep(0.03)
+                    continue
+                if self._region_ok(hwnd, radius):
+                    return True
+                time.sleep(0.03)
+            debug_log(f"round region NOT applied after retries (r={radius})")
+            return False
         except Exception as exc:
             debug_log(f"apply round region failed: {exc!r}")
+            return False
 
     def _apply_clean_frame(self, hwnd):
         """去掉 Win11 自带的边框线与系统圆角：系统边框按"它自己的"圆角半径
@@ -230,6 +286,20 @@ class WebUI:
             dwm.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(donotround), 4)
         except Exception as exc:
             debug_log(f"dwm attrs failed: {exc!r}")
+
+    def _ensure_frame(self):
+        """显示后延迟再断言一次圆角：窗口显示/DWM 过渡可能让 SetWindowRgn
+        在首次调用时偶发失败，这里兜底补刀（幂等，成本可忽略）。"""
+        hwnd = self._find_hwnd()
+        if not hwnd:
+            return
+        try:
+            self._apply_clean_frame(hwnd)
+            self._apply_round_region(hwnd,
+                                     int(PANEL_WIDTH * self._scale),
+                                     int(PANEL_HEIGHT * self._scale))
+        except Exception as exc:
+            debug_log(f"ensure frame failed: {exc!r}")
 
     def _force_place_and_focus(self):
         """用 Win32（物理像素）二次校正位置/尺寸，并把窗口抢到前台。"""
@@ -248,8 +318,9 @@ class WebUI:
             x = right - w - int(MARGIN * self._scale)
             y = bottom - h - int(MARGIN * self._scale)
             win32gui.SetWindowPos(hwnd, win32con.HWND_TOPMOST, x, y, w, h, win32con.SWP_SHOWWINDOW)
-            self._apply_round_region(hwnd, w, h)
+            # 先修正 DWM 帧属性、最后挂区域：属性变更若引发帧重建，也不会把区域弄丢
             self._apply_clean_frame(hwnd)
+            self._apply_round_region(hwnd, w, h)
             try:
                 # 非前台进程直接 SetForegroundWindow 会被系统拒绝，用 Alt 键技巧解锁
                 ctypes.windll.user32.keybd_event(0x12, 0, 0, 0)
@@ -268,6 +339,7 @@ class WebUI:
             self._move_bottom_right()
             self.window.show()
             self._force_place_and_focus()
+            threading.Timer(0.35, self._ensure_frame).start()
             self._visible = True
             # 页面未加载完成时绝不能调 evaluate_js（会无限阻塞）
             if self._loaded:
