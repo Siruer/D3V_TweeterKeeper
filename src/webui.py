@@ -25,6 +25,7 @@ from winutil import debug_log, get_monitor_at_cursor, get_system_dpi_scale
 PANEL_WIDTH = 396
 PANEL_HEIGHT = 488   # 实测内容高度 486 + 上下边框 2（模拟滑条仅浏览器预览显示，不计入）
 MARGIN = 12
+PANEL_RADIUS = 16    # CSS 逻辑像素，必须与 index.html 里 .panel 的 border-radius 完全一致
 
 
 def _html_path():
@@ -201,16 +202,34 @@ class WebUI:
 
     def _apply_round_region(self, hwnd, width_px, height_px):
         """用窗口区域（SetWindowRgn）把窗口裁成圆角：物理上就是圆的，
-        圆角外不存在窗口，也就不可能出现白色块/透明合成翻车。"""
+        圆角外不存在窗口，也就不可能出现白色块/透明合成翻车。
+        注意：CreateRoundRectRgn 的最后两个参数是圆角椭圆的"直径"而非半径，
+        要得到半径为 r 的圆角必须传 2r；且 r 必须换算自 Panel 的 CSS 圆角
+        （同一个 scale）。两者不一致时系统边框线与 CSS 边框线会错开，
+        圆角处看起来就是"两个耳朵"。"""
         try:
-            radius = max(6, int(12 * self._scale))
+            radius = max(6, int(round(PANEL_RADIUS * self._scale)))
             gdi32 = ctypes.windll.gdi32
             user32 = ctypes.windll.user32
-            rgn = gdi32.CreateRoundRectRgn(0, 0, width_px + 1, height_px + 1, radius, radius)
+            rgn = gdi32.CreateRoundRectRgn(0, 0, width_px + 1, height_px + 1, radius * 2, radius * 2)
             if rgn:
                 user32.SetWindowRgn(hwnd, rgn, True)
         except Exception as exc:
             debug_log(f"apply round region failed: {exc!r}")
+
+    def _apply_clean_frame(self, hwnd):
+        """去掉 Win11 自带的边框线与系统圆角：系统边框按"它自己的"圆角半径
+        绘制、不跟随 SetWindowRgn 的区域边界，会与 CSS 边框错开成两条弧
+        （"两个耳朵"）。去掉后视觉边缘只剩 CSS 边框一条线。
+        Win10 上该属性不存在，调用失败忽略即可（Win10 本身无系统圆角）。"""
+        try:
+            dwm = ctypes.windll.dwmapi
+            border_none = ctypes.c_uint(0xFFFFFFFE)  # DWMWA_COLOR_NONE
+            dwm.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(border_none), 4)
+            donotround = ctypes.c_uint(1)  # DWMWCP_DONOTROUND
+            dwm.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(donotround), 4)
+        except Exception as exc:
+            debug_log(f"dwm attrs failed: {exc!r}")
 
     def _force_place_and_focus(self):
         """用 Win32（物理像素）二次校正位置/尺寸，并把窗口抢到前台。"""
@@ -230,6 +249,7 @@ class WebUI:
             y = bottom - h - int(MARGIN * self._scale)
             win32gui.SetWindowPos(hwnd, win32con.HWND_TOPMOST, x, y, w, h, win32con.SWP_SHOWWINDOW)
             self._apply_round_region(hwnd, w, h)
+            self._apply_clean_frame(hwnd)
             try:
                 # 非前台进程直接 SetForegroundWindow 会被系统拒绝，用 Alt 键技巧解锁
                 ctypes.windll.user32.keybd_event(0x12, 0, 0, 0)
