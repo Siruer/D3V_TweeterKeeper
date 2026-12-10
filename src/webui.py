@@ -167,6 +167,8 @@ class WebUI:
             self.window.show()
         except Exception as exc:
             debug_log(f"first show offscreen failed: {exc!r}")
+        # 还在屏外就把圆角挂好：移入屏幕时第一帧就是圆的，杜绝"先方后圆"的可见帧
+        self._ensure_frame()
         threading.Timer(0.25, self._second_present).start()
 
     def _second_present(self):
@@ -274,16 +276,19 @@ class WebUI:
             return False
 
     def _apply_clean_frame(self, hwnd):
-        """去掉 Win11 自带的边框线与系统圆角：系统边框按"它自己的"圆角半径
-        绘制、不跟随 SetWindowRgn 的区域边界，会与 CSS 边框错开成两条弧
-        （"两个耳朵"）。去掉后视觉边缘只剩 CSS 边框一条线。
-        Win10 上该属性不存在，调用失败忽略即可（Win10 本身无系统圆角）。"""
+        """让系统帧与我们的圆角共存，而不是对抗它：
+        1) 绝不能设 DWMWCP_DONOTROUND —— 实测（Win11 10.0.26300）设了之后
+           DWM 会忽略 SetWindowRgn 的区域裁剪，窗口按方形渲染，露出
+           #1F1F27 的系统边框方环（用户看到的"锐角"）。保持默认圆角偏好，
+           区域裁剪才会被视觉尊重。
+        2) 系统会沿"自己的"圆角半径画一条边框线（深色主题 #1F1F27），
+           用 DWMWA_BORDER_COLOR 把它染成与面板底色一致，视觉上只剩
+           CSS 边框一条线（这就是"两个耳朵"的正解：染色而不是关系统圆角）。
+        Win10 上属性不存在，调用失败忽略即可（Win10 无系统圆角，区域裁剪本来就被尊重）。"""
         try:
             dwm = ctypes.windll.dwmapi
-            border_none = ctypes.c_uint(0xFFFFFFFE)  # DWMWA_COLOR_NONE
-            dwm.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(border_none), 4)
-            donotround = ctypes.c_uint(1)  # DWMWCP_DONOTROUND
-            dwm.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(donotround), 4)
+            border_bg = ctypes.c_uint(0x00202020)  # COLORREF(BGR) = #202020，与默认面板底色一致
+            dwm.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(border_bg), 4)
         except Exception as exc:
             debug_log(f"dwm attrs failed: {exc!r}")
 
@@ -336,16 +341,31 @@ class WebUI:
         if not self.window:
             return
         try:
-            self._move_bottom_right()
+            # 唤醒与冷启动走同一条稳定路径：先在屏外显示、把圆角挂稳，再移入。
+            # 实测 window.show() 的显示过渡会短暂清掉窗口区域，若直接在目标位置
+            # 显示会露出 150~200ms 的方角帧（用户可见）。
+            left, top, right, bottom, scale = get_monitor_at_cursor()
+            self._scale = scale
+            self._work = (left, top, right, bottom)
+            self.window.move(-3000, -3000)
             self.window.show()
-            self._force_place_and_focus()
+            self._ensure_frame()
+            self._visible = True
+            threading.Timer(0.2, self._wake_present).start()
+        except Exception as exc:
+            debug_log(f"WebUI.show failed: {exc!r}")
+
+    def _wake_present(self):
+        try:
+            self._ensure_frame()          # show 过渡可能清掉区域，移入前再挂一次
+            self._move_bottom_right()      # 移入屏幕
+            self._force_place_and_focus()  # 位置校正 + 再断言
             threading.Timer(0.35, self._ensure_frame).start()
             self._visible = True
-            # 页面未加载完成时绝不能调 evaluate_js（会无限阻塞）
             if self._loaded:
                 self.window.evaluate_js("window.tkShown && tkShown()")
         except Exception as exc:
-            debug_log(f"WebUI.show failed: {exc!r}")
+            debug_log(f"wake present failed: {exc!r}")
 
     def hide(self):
         if not self.window:
