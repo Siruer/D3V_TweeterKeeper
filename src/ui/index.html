@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<script>try{var s=localStorage.getItem("tk_skin");if(s)document.documentElement.dataset.skin=s;}catch(e){}</script>
+<script>try{var s=localStorage.getItem("tk_skin");if(s)document.documentElement.dataset.skin=s;var st=localStorage.getItem("tk_style");if(st)document.documentElement.dataset.style=st;}catch(e){}</script>
 <title>TweeterKeeper</title>
 <style>
   /* ── Microsoft Fluent 2 · Dark tokens ─────────────────── */
@@ -261,6 +261,68 @@
   .skin-item.active { border-color:var(--accent); color:var(--accent); }
   .skin-dot { width:12px; height:12px; border-radius:3px; flex-shrink:0; border:1px solid var(--stroke-ctrl); }
 
+  /* ═══ 界面样式（与配色皮肤正交）：refined=精修 Fluent / soft=柔光玻璃 ═══ */
+  /* A · 精修：去卡片框，靠留白分组；频率下划线页签；幽灵按钮 */
+  html[data-style="refined"] .wave-freq,
+  html[data-style="refined"] .vol-row,
+  html[data-style="refined"] .link-card {
+    background: transparent; border-color: transparent; border-radius: 0;
+  }
+  html[data-style="refined"] .vol-row { padding: 10px 4px 2px; margin: 6px 12px 0; border-top: 1px solid var(--stroke-card); }
+  html[data-style="refined"] .link-card { padding: 10px 4px 2px; margin: 6px 12px 0; border-top: 1px solid var(--stroke-card); }
+  html[data-style="refined"] .wave-freq { padding-bottom: 2px; }
+  html[data-style="refined"] .freq-seg { padding: 2px 4px 0; }
+  html[data-style="refined"] .freq-seg button {
+    border-radius: 0; border-bottom: 1.5px solid transparent;
+    background: transparent; color: var(--text-tertiary); padding: 7px 0 6px;
+  }
+  html[data-style="refined"] .freq-seg button:hover { background: transparent; color: var(--text-primary); }
+  html[data-style="refined"] .freq-seg button.active {
+    background: transparent; color: var(--text-primary); border-bottom-color: var(--accent); font-weight: 600;
+  }
+  html[data-style="refined"] input[type=range] { height: 3px; }
+  html[data-style="refined"] input[type=range]::-webkit-slider-thumb {
+    width: 13px; height: 13px; border: 0; background: var(--text-primary);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+  html[data-style="refined"] .footer button {
+    background: transparent; border-color: var(--stroke-card); border-radius: 6px; color: var(--text-secondary);
+  }
+  html[data-style="refined"] .footer button.on { background: var(--accent-soft); color: var(--accent); border-color: var(--sel-border, var(--stroke-ctrl)); }
+  html[data-style="refined"] .settings-pop { border-radius: 10px; }
+
+  /* C · 柔光：大圆角卡片、胶囊控件、柔和阴影 */
+  html[data-style="soft"] .panel { border-radius: 18px; }
+  html[data-style="soft"] .wave-freq { border-radius: 14px; }
+  html[data-style="soft"] .freq-seg { gap: 5px; padding: 5px 6px 6px; }
+  html[data-style="soft"] .freq-seg button {
+    border-radius: 99px; padding: 6px 0 5px; color: var(--text-tertiary);
+  }
+  html[data-style="soft"] .freq-seg button.active {
+    background: var(--accent-soft, var(--bg-layer-hov)); color: var(--accent); font-weight: 600;
+    box-shadow: inset 0 0 0 1px var(--sel-border, var(--stroke-ctrl));
+  }
+  html[data-style="soft"] .vol-row,
+  html[data-style="soft"] .link-card {
+    border-radius: 14px; border-color: transparent;
+    background: var(--bg-layer); box-shadow: 0 10px 24px rgba(0,0,0,.16);
+  }
+  html[data-style="soft"] input[type=range] { height: 8px; }
+  html[data-style="soft"] input[type=range]::-webkit-slider-thumb {
+    width: 18px; height: 18px; border: 0; background: var(--text-primary);
+    box-shadow: 0 2px 8px rgba(0,0,0,.35), 0 0 0 5px var(--accent-soft);
+  }
+  html[data-style="soft"] .switch { width: 42px; height: 22px; }
+  html[data-style="soft"] .switch .thumb { top: 4px; left: 4px; }
+  html[data-style="soft"] .switch input:checked + .track + .thumb { left: 26px; }
+  html[data-style="soft"] .footer button {
+    border-radius: 99px; border-color: transparent; background: var(--bg-layer);
+  }
+  html[data-style="soft"] .footer button.on { background: var(--accent-soft); color: var(--accent); }
+  html[data-style="soft"] .settings-pop { border-radius: 16px; }
+  html[data-style="soft"] .modal { border-radius: 16px; }
+  html[data-style="soft"] .chart-box { border-radius: 10px; }
+
   .set-meta { font-size: 10.5px; color: var(--text-tertiary); line-height: 1.8; }
   .set-meta .hotkey {
     display: inline-block; padding: 0 6px; margin: 0 1px;
@@ -383,6 +445,14 @@
       </div>
     </div>
     <div class="set-row">
+      <span class="lbl" data-i18n="style"></span>
+      <div class="lang-seg" id="styleSeg">
+        <button data-style="classic" data-i18n="styleClassic"></button>
+        <button data-style="refined" data-i18n="styleRefined"></button>
+        <button data-style="soft" data-i18n="styleSoft"></button>
+      </div>
+    </div>
+    <div class="set-row">
       <span class="lbl" data-i18n="theme"></span>
     </div>
     <div class="skin-grid" id="skinGrid"></div>
@@ -421,7 +491,9 @@ const I18N = {
     hint: '拖节点编辑 · 双击加点 · 右键删点 · 拖红线改阈值',
     reset: '重置', mute: '静音', unmute: '取消静音',
     autostart: '开机自启', silent: '完全静默', quit: '退出',
-    settings: '设置', language: '语言', theme: '主题', themeDefault: '默认深色', reviveHint: '静默唤回热键：',
+    settings: '设置', language: '语言', theme: '主题', themeDefault: '默认深色',
+    style: '样式', styleClassic: '经典', styleRefined: '精修', styleSoft: '柔光',
+    reviveHint: '静默唤回热键：',
     silentTitle: '进入完全静默模式？',
     silentBody: '托盘图标将隐藏，程序在后台继续输出信号。',
     silentBody2: '随时按以下热键唤回托盘：',
@@ -442,7 +514,9 @@ const I18N = {
     hint: 'Drag to edit · Dbl-click add · Right-click delete · Drag red line',
     reset: 'Reset', mute: 'Mute', unmute: 'Unmute',
     autostart: 'Autostart', silent: 'Silent mode', quit: 'Quit',
-    settings: 'Settings', language: 'Language', theme: 'Theme', themeDefault: 'Default dark', reviveHint: 'Revive hotkey:',
+    settings: 'Settings', language: 'Language', theme: 'Theme', themeDefault: 'Default dark',
+    style: 'Style', styleClassic: 'Classic', styleRefined: 'Refined', styleSoft: 'Soft',
+    reviveHint: 'Revive hotkey:',
     silentTitle: 'Enter fully silent mode?',
     silentBody: 'Tray icon will be hidden; the tone keeps playing in background.',
     silentBody2: 'Press this hotkey anytime to bring it back:',
@@ -492,6 +566,7 @@ let S = {
   autostart: false,
   language: 'zh',
   skin: '',
+  style: 'classic',
   version: '',
   audio_error: null,
 };
@@ -572,6 +647,25 @@ function buildSkinGrid() {
   });
 }
 
+/* 界面样式：classic=经典（默认）/ refined=精修 Fluent / soft=柔光玻璃 */
+const STYLES = ['classic', 'refined', 'soft'];
+function applyStyle(value, persist) {
+  const v = STYLES.includes(value) ? value : 'classic';
+  if (v === 'classic') delete document.documentElement.dataset.style;
+  else document.documentElement.dataset.style = v;
+  try { localStorage.setItem('tk_style', v); } catch (e) {}
+  document.querySelectorAll('#styleSeg button').forEach(el =>
+    el.classList.toggle('active', el.dataset.style === v));
+  if (persist && api && api.set_style) call('set_style', v);
+}
+
+function buildStyleSeg() {
+  document.querySelectorAll('#styleSeg button').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.style === (S.style || 'classic'));
+    btn.onclick = () => applyStyle(btn.dataset.style, true);
+  });
+}
+
 /* ════════════════════════════════════════════════════════════
    pywebview 桥 / 浏览器 mock
    ════════════════════════════════════════════════════════════ */
@@ -595,6 +689,7 @@ function makeMockApi() {
     toggle_autostart: async () => { S.autostart = !S.autostart; return snap(); },
     set_language: async l => { S.language = l; return snap(); },
     set_skin: async s => { S.skin = s || ''; return snap(); },
+    set_style: async v => { S.style = v || 'classic'; return snap(); },
     enter_silent: async () => ({ ...snap(), silent_entered: true }),
     hide_window: async () => {},
     quit_app: async () => {},
@@ -609,6 +704,7 @@ function applySnap(snap) {
   const savedVol = S.manual_volume;
   S = Object.assign({}, S, snap);
   if (snap && snap.skin !== undefined) applySkin(snap.skin, false);
+  if (snap && snap.style !== undefined) applyStyle(snap.style, false);
   if (keepPoints) { S.link_points = savedPoints; S.link_mute_above = savedMuteAbove; }
   if (keepVolume) S.manual_volume = savedVol;
   if (S.language !== LANG) { LANG = S.language; applyI18n(); }
@@ -1116,6 +1212,7 @@ function toast(msg) {
 function boot() {
   buildFreqButtons();
   buildSkinGrid();
+  buildStyleSeg();
   applyI18n();
   fitCanvas(wave); fitCanvas(chart);
   setFill(simSlider);

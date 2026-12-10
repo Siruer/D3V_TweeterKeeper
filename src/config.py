@@ -94,6 +94,10 @@ def normalize_config(cfg):
     if not re.fullmatch(r"[a-z0-9-]*", skin):
         skin = ""
     normalized["skin"] = skin
+    style = str(normalized.get("style") or "classic")
+    if style not in ("classic", "refined", "soft"):
+        style = "classic"
+    normalized["style"] = style
     return normalized
 
 

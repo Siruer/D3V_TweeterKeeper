@@ -183,6 +183,7 @@ class TweeterKeeperApp:
                 "effective_muted": self._effective_muted,
                 "auto_muted": self._auto_link_muted,
                 "skin": self.config.get("skin", ""),
+                "style": self.config.get("style", "classic"),
                 "audio_error": self._audio_error,
                 "version": VERSION,
             }
@@ -259,6 +260,13 @@ class TweeterKeeperApp:
             return
         with self._config_lock:
             self.config["skin"] = value
+            save_config(self.config)
+
+    def set_style(self, style):
+        if style not in ("classic", "refined", "soft"):
+            return
+        with self._config_lock:
+            self.config["style"] = style
             save_config(self.config)
 
     # ── 系统音量监控线程 ──────────────────────────────────────────────────────

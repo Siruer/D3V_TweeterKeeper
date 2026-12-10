@@ -80,3 +80,11 @@ def test_skin_normalize(tmp_path, monkeypatch):
     assert config.normalize_config({'skin': 'nord'})['skin'] == 'nord'
     assert config.normalize_config({'skin': 'Bad Slug!'})['skin'] == ''
     assert config.normalize_config({})['skin'] == ''
+
+
+def test_style_normalize():
+    import config
+    assert config.normalize_config({'style': 'refined'})['style'] == 'refined'
+    assert config.normalize_config({'style': 'soft'})['style'] == 'soft'
+    assert config.normalize_config({'style': 'nope'})['style'] == 'classic'
+    assert config.normalize_config({})['style'] == 'classic'
