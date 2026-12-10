@@ -141,11 +141,11 @@ class WebUI:
         self._loaded = True
         debug_log("webview page loaded")
         self._send_active(self._visible)
-        # 首帧在页面加载完成前显示会露出 WebView2 的白色底板（四角白闪），
-        # 推迟到 loaded 之后再 show。
+        # 首帧在页面加载完成前显示会露出 WebView2 的白色底板（四角白闪）。
+        # 首次显示先放到屏幕外，等合成器交出第一帧后再移入位置。
         if self._pending_show:
             self._pending_show = False
-            self.show()
+            self._first_show_offscreen()
 
     def request_show(self):
         """启动时的首次展示：页面未就绪则挂起，loaded 回调里再显示。"""
@@ -153,6 +153,25 @@ class WebUI:
             self.show()
         else:
             self._pending_show = True
+
+    def _first_show_offscreen(self):
+        try:
+            self.window.move(-PANEL_WIDTH - 80, 60)
+            self.window.show()
+            self._visible = True
+            threading.Timer(0.35, self._finish_first_show).start()
+        except Exception as exc:
+            debug_log(f"first show offscreen failed: {exc!r}")
+            self.show()
+
+    def _finish_first_show(self):
+        try:
+            self._move_bottom_right()
+            self._force_place_and_focus()
+            if self._loaded:
+                self.window.evaluate_js("window.tkShown && tkShown()")
+        except Exception as exc:
+            debug_log(f"first show finish failed: {exc!r}")
 
     def _move_bottom_right(self):
         try:
