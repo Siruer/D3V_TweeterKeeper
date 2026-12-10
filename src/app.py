@@ -3,6 +3,7 @@
 
 import ctypes
 import ctypes.wintypes
+import re
 import threading
 import time
 
@@ -181,6 +182,7 @@ class TweeterKeeperApp:
                 "effective_volume": round(self._effective_volume, 2),
                 "effective_muted": self._effective_muted,
                 "auto_muted": self._auto_link_muted,
+                "skin": self.config.get("skin", ""),
                 "audio_error": self._audio_error,
                 "version": VERSION,
             }
@@ -249,6 +251,14 @@ class TweeterKeeperApp:
             return
         with self._config_lock:
             self.config["language"] = lang
+            save_config(self.config)
+
+    def set_skin(self, slug):
+        value = str(slug or "")
+        if not re.fullmatch(r"[a-z0-9-]*", value):
+            return
+        with self._config_lock:
+            self.config["skin"] = value
             save_config(self.config)
 
     # ── 系统音量监控线程 ──────────────────────────────────────────────────────

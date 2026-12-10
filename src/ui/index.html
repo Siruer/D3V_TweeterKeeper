@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<script>try{var s=localStorage.getItem("tk_skin");if(s)document.documentElement.dataset.skin=s;}catch(e){}</script>
 <title>TweeterKeeper</title>
 <style>
   /* ── Microsoft Fluent 2 · Dark tokens ─────────────────── */
@@ -25,6 +26,13 @@
     --r-overlay: 8px;
     --r-card:    7px;
     --r-ctrl:    4px;
+    --pop-bg: #2b2b2b;
+    --tip-bg: #333;
+    --thumb-ring: #454545;
+    --grid-text: rgba(255,255,255,.36);
+    --grid-line: rgba(255,255,255,.05);
+    --pt-ring: #202020;
+    --sel-border: rgba(96,205,255,.45);
   }
 
   * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
@@ -37,8 +45,8 @@
   .panel {
     width: 100%; height: 100%;
     display: flex; flex-direction: column;
-    background: #202020;
-    border: 1px solid rgba(255,255,255,.09);
+    background: var(--bg-solid);
+    border: 1px solid var(--stroke-ctrl);
     border-radius: var(--r-overlay);
     overflow: hidden;
     position: relative;
@@ -116,7 +124,7 @@
   }
   input[type=range]::-webkit-slider-thumb {
     -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
-    background: var(--accent); border: 4px solid #454545;
+    background: var(--accent); border: 4px solid var(--thumb-ring);
     box-shadow: 0 0 0 1px rgba(0,0,0,.3); transition: transform .1s;
   }
   input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.15); }
@@ -167,7 +175,7 @@
   .chart-tip {
     position: absolute; pointer-events: none; display: none;
     padding: 3px 8px; border-radius: 4px;
-    background: #333; border: 1px solid var(--stroke-ctrl);
+    background: var(--tip-bg); border: 1px solid var(--stroke-ctrl);
     color: var(--text-primary); font-size: 11px; white-space: nowrap;
     box-shadow: 0 4px 12px rgba(0,0,0,.4); z-index: 5;
     transform: translate(-50%, -130%);
@@ -221,8 +229,8 @@
   .pop-mask { position: absolute; inset: 0; display: none; z-index: 9; }
   .pop-mask.show { display: block; }
   .settings-pop {
-    position: absolute; top: 38px; right: 10px; width: 230px;
-    background: #2b2b2b; border: 1px solid var(--stroke-ctrl);
+    position: absolute; top: 38px; right: 10px; width: 262px;
+    background: var(--pop-bg); border: 1px solid var(--stroke-ctrl);
     border-radius: var(--r-overlay); box-shadow: 0 12px 36px rgba(0,0,0,.5);
     padding: 12px; z-index: 10; display: none;
     animation: pop .15s ease;
@@ -239,6 +247,16 @@
     font-size: 11px; font-family: inherit; cursor: pointer;
   }
   .lang-seg button.active { background: var(--accent); color: var(--text-on-accent); font-weight: 600; }
+  .skin-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px; max-height:170px; overflow-y:auto; margin:2px 0 10px; }
+  .skin-item {
+    display:flex; align-items:center; gap:6px; padding:4px 6px; cursor:pointer;
+    border:1px solid var(--stroke-card); border-radius:4px; background:var(--bg-layer);
+    font-size:11px; color:var(--text-secondary); font-family:inherit; text-align:left;
+  }
+  .skin-item:hover { background:var(--bg-layer-hov); color:var(--text-primary); }
+  .skin-item.active { border-color:var(--accent); color:var(--accent); }
+  .skin-dot { width:12px; height:12px; border-radius:3px; flex-shrink:0; border:1px solid var(--stroke-ctrl); }
+
   .set-meta { font-size: 10.5px; color: var(--text-tertiary); line-height: 1.8; }
   .set-meta .hotkey {
     display: inline-block; padding: 0 6px; margin: 0 1px;
@@ -257,7 +275,7 @@
   .modal-mask.show { display: flex; }
   .modal {
     width: 296px; padding: 18px;
-    background: #2b2b2b; border: 1px solid var(--stroke-ctrl);
+    background: var(--pop-bg); border: 1px solid var(--stroke-ctrl);
     border-radius: var(--r-overlay); box-shadow: 0 16px 44px rgba(0,0,0,.5);
   }
   .modal h3 { font-size: 13.5px; color: var(--text-primary); margin-bottom: 8px; }
@@ -281,12 +299,14 @@
   .toast {
     position: absolute; left: 50%; bottom: 0; opacity: 0; transform: translateX(-50%);
     padding: 8px 16px; border-radius: var(--r-ctrl);
-    background: #333; border: 1px solid var(--stroke-ctrl); color: var(--text-primary);
+    background: var(--tip-bg); border: 1px solid var(--stroke-ctrl); color: var(--text-primary);
     font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.4);
     transition: all .3s ease; pointer-events: none; z-index: 99; white-space: nowrap;
   }
   .toast.show { opacity: 1; bottom: 56px; }
 </style>
+<link rel="stylesheet" href="skins.css">
+<script src="skins-data.js"></script>
 </head>
 <body>
 
@@ -358,6 +378,10 @@
         <button data-lang="en">English</button>
       </div>
     </div>
+    <div class="set-row">
+      <span class="lbl" data-i18n="theme"></span>
+    </div>
+    <div class="skin-grid" id="skinGrid"></div>
     <div class="set-meta">
       <span data-i18n="reviveHint"></span>
       <span class="hotkey">Ctrl</span>+<span class="hotkey">Alt</span>+<span class="hotkey">Shift</span>+<span class="hotkey">T</span><br>
@@ -393,7 +417,7 @@ const I18N = {
     hint: '拖节点编辑 · 双击加点 · 右键删点 · 拖红线改阈值',
     reset: '重置', mute: '静音', unmute: '取消静音',
     autostart: '开机自启', silent: '完全静默', quit: '退出',
-    settings: '设置', language: '语言', reviveHint: '静默唤回热键：',
+    settings: '设置', language: '语言', theme: '主题', themeDefault: '默认深色', reviveHint: '静默唤回热键：',
     silentTitle: '进入完全静默模式？',
     silentBody: '托盘图标将隐藏，程序在后台继续输出信号。',
     silentBody2: '随时按以下热键唤回托盘：',
@@ -414,7 +438,7 @@ const I18N = {
     hint: 'Drag to edit · Dbl-click add · Right-click delete · Drag red line',
     reset: 'Reset', mute: 'Mute', unmute: 'Unmute',
     autostart: 'Autostart', silent: 'Silent mode', quit: 'Quit',
-    settings: 'Settings', language: 'Language', reviveHint: 'Revive hotkey:',
+    settings: 'Settings', language: 'Language', theme: 'Theme', themeDefault: 'Default dark', reviveHint: 'Revive hotkey:',
     silentTitle: 'Enter fully silent mode?',
     silentBody: 'Tray icon will be hidden; the tone keeps playing in background.',
     silentBody2: 'Press this hotkey anytime to bring it back:',
@@ -463,6 +487,7 @@ let S = {
   auto_muted: false,
   autostart: false,
   language: 'zh',
+  skin: '',
   version: '',
   audio_error: null,
 };
@@ -504,6 +529,44 @@ function computeEffective() {
 
 const fmtVol = v => (Number.isInteger(+(+v).toFixed(1)) ? Math.round(v) : (+v).toFixed(1)) + '%';
 const kHz = hz => Math.round(hz / 1000);
+const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+/* ════════════════════════════════════════════════════════════
+   主题（32 套，移植自 WorkNexus；skins.css 由脚本生成）
+   ════════════════════════════════════════════════════════════ */
+function applySkin(slug, persist) {
+  const value = slug || '';
+  if (value) document.documentElement.dataset.skin = value;
+  else delete document.documentElement.dataset.skin;
+  try { localStorage.setItem('tk_skin', value); } catch (e) {}
+  document.querySelectorAll('#skinGrid .skin-item').forEach(el =>
+    el.classList.toggle('active', (el.dataset.skin || '') === value));
+  if (persist && api && api.set_skin) call('set_skin', value);
+}
+
+function buildSkinGrid() {
+  const grid = $('skinGrid');
+  if (!grid) return;
+  const current = S.skin || '';
+  const items = [{ slug: '', name: t('themeDefault'), colors: [null, null, null] }]
+    .concat(typeof TK_SKINS !== 'undefined' ? TK_SKINS : []);
+  grid.innerHTML = '';
+  items.forEach(item => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'skin-item' + ((item.slug || '') === current ? ' active' : '');
+    btn.dataset.skin = item.slug || '';
+    const dot = document.createElement('span');
+    dot.className = 'skin-dot';
+    dot.style.background = item.colors && item.colors[0]
+      ? `linear-gradient(135deg, ${item.colors[0]}, ${item.colors[1] || item.colors[0]})`
+      : 'var(--accent)';
+    btn.appendChild(dot);
+    btn.appendChild(document.createTextNode(item.name));
+    btn.onclick = () => applySkin(item.slug || '', true);
+    grid.appendChild(btn);
+  });
+}
 
 /* ════════════════════════════════════════════════════════════
    pywebview 桥 / 浏览器 mock
@@ -527,6 +590,7 @@ function makeMockApi() {
     set_link_curve: async (pts, ma) => { S.link_points = pts; S.link_mute_above = ma; return snap(); },
     toggle_autostart: async () => { S.autostart = !S.autostart; return snap(); },
     set_language: async l => { S.language = l; return snap(); },
+    set_skin: async s => { S.skin = s || ''; return snap(); },
     enter_silent: async () => ({ ...snap(), silent_entered: true }),
     hide_window: async () => {},
     quit_app: async () => {},
@@ -540,6 +604,7 @@ function applySnap(snap) {
   const savedPoints = S.link_points, savedMuteAbove = S.link_mute_above;
   const savedVol = S.manual_volume;
   S = Object.assign({}, S, snap);
+  if (snap && snap.skin !== undefined) applySkin(snap.skin, false);
   if (keepPoints) { S.link_points = savedPoints; S.link_mute_above = savedMuteAbove; }
   if (keepVolume) S.manual_volume = savedVol;
   if (S.language !== LANG) { LANG = S.language; applyI18n(); }
@@ -672,13 +737,11 @@ function drawWave() {
     const y = mid + Math.sin(x * density + phase) * amp * env;
     x === 0 ? wctx.moveTo(x, y) : wctx.lineTo(x, y);
   }
-  const grad = wctx.createLinearGradient(0, 0, W, 0);
-  grad.addColorStop(0, 'rgba(96,205,255,.12)');
-  grad.addColorStop(0.5, eff.muted ? 'rgba(255,255,255,.28)' : 'rgba(96,205,255,.95)');
-  grad.addColorStop(1, 'rgba(96,205,255,.12)');
-  wctx.strokeStyle = grad;
+  wctx.strokeStyle = cssVar('--accent');
+  wctx.globalAlpha = eff.muted ? 0.32 : 0.95;
   wctx.lineWidth = 1.5;
   wctx.stroke();
+  wctx.globalAlpha = 1;
 
   if (!eff.muted && ampSmooth > 0.005) {
     wctx.beginPath();
@@ -687,9 +750,11 @@ function drawWave() {
       const y = mid + Math.sin(x * density * 0.85 - phase * 0.7) * amp * 0.45 * env;
       x === 0 ? wctx.moveTo(x, y) : wctx.lineTo(x, y);
     }
-    wctx.strokeStyle = 'rgba(96,205,255,.2)';
+    wctx.strokeStyle = cssVar('--accent');
+    wctx.globalAlpha = 0.25;
     wctx.lineWidth = 1;
     wctx.stroke();
+    wctx.globalAlpha = 1;
   }
   requestAnimationFrame(drawWave);
 }
@@ -715,8 +780,8 @@ function drawChart() {
   cctx.clearRect(0, 0, W, H);
 
   cctx.font = '10px "Segoe UI"';
-  cctx.fillStyle = 'rgba(255,255,255,.36)';
-  cctx.strokeStyle = 'rgba(255,255,255,.05)';
+  cctx.fillStyle = cssVar('--grid-text');
+  cctx.strokeStyle = cssVar('--grid-line');
   cctx.lineWidth = 1;
   for (const gx of [0, 25, 50, 75, 100]) {
     cctx.beginPath(); cctx.moveTo(X(gx), PAD.t); cctx.lineTo(X(gx), PAD.t + plotH()); cctx.stroke();
@@ -753,13 +818,10 @@ function drawChart() {
     const last = pts[pts.length - 1];
     if (last.x < S.link_mute_above) cctx.lineTo(X(S.link_mute_above), Y(last.y));
   }
-  cctx.strokeStyle = '#60CDFF';
+  cctx.strokeStyle = cssVar('--accent');
   cctx.lineWidth = 2;
   cctx.lineJoin = 'round';
-  cctx.shadowColor = 'rgba(96,205,255,.35)';
-  cctx.shadowBlur = 5;
   cctx.stroke();
-  cctx.shadowBlur = 0;
 
   if (S.link_mode === 'step') {
     cctx.beginPath();
@@ -768,23 +830,25 @@ function drawChart() {
       cctx.moveTo(X(pts[i].x), Y(pts[i].y));
       cctx.lineTo(X(pts[i].x), Y(pts[i + 1].y));
     }
-    cctx.strokeStyle = 'rgba(96,205,255,.3)';
+    cctx.strokeStyle = cssVar('--accent');
+    cctx.globalAlpha = 0.3;
     cctx.lineWidth = 1;
     cctx.setLineDash([3, 3]);
     cctx.stroke();
     cctx.setLineDash([]);
+    cctx.globalAlpha = 1;
   }
 
   const mx = X(S.link_mute_above);
   const mlHot = (hover && hover.type === 'muteline') || (dragging && dragging.type === 'muteline');
   cctx.beginPath();
   cctx.moveTo(mx, PAD.t); cctx.lineTo(mx, PAD.t + plotH());
-  cctx.strokeStyle = mlHot ? '#FF99A4' : 'rgba(255,153,164,.55)';
+  cctx.strokeStyle = cssVar('--danger');
   cctx.lineWidth = mlHot ? 2 : 1.5;
   cctx.setLineDash([4, 3]);
   cctx.stroke();
   cctx.setLineDash([]);
-  cctx.fillStyle = 'rgba(255,153,164,.75)';
+  cctx.fillStyle = cssVar('--danger');
   cctx.font = '9.5px "Segoe UI"';
   cctx.textAlign = 'center';
   cctx.fillText(`>${S.link_mute_above} ${t('muteZone')}`, Math.min(mx + 1, X(100) - 24), PAD.t + 9);
@@ -795,10 +859,10 @@ function drawChart() {
                 (dragging && dragging.type === 'point' && dragging.i === i);
     cctx.beginPath();
     cctx.arc(X(p.x), Y(p.y), hot ? 6 : 4.5, 0, Math.PI * 2);
-    cctx.fillStyle = hot ? '#7fd7ff' : '#60CDFF';
+    cctx.fillStyle = cssVar('--accent');
     cctx.fill();
     cctx.lineWidth = 2;
-    cctx.strokeStyle = '#202020';
+    cctx.strokeStyle = cssVar('--pt-ring');
     cctx.stroke();
   });
 
@@ -1047,6 +1111,7 @@ function toast(msg) {
    ════════════════════════════════════════════════════════════ */
 function boot() {
   buildFreqButtons();
+  buildSkinGrid();
   applyI18n();
   fitCanvas(wave); fitCanvas(chart);
   setFill(simSlider);

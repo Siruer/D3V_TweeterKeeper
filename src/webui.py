@@ -80,6 +80,10 @@ class JsApi:
         self._app.set_language(lang)
         return self._app.get_runtime_snapshot()
 
+    def set_skin(self, slug):
+        self._app.set_skin(slug)
+        return self._app.get_runtime_snapshot()
+
     def enter_silent(self):
         ok = self._app.enter_silent_mode()
         if ok:

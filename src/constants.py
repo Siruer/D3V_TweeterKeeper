@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 APP_NAME = "TweeterKeeper"
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 REG_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 CONFIG_DIR = Path(os.environ.get("APPDATA", ".")) / APP_NAME
 CONFIG_FILE = CONFIG_DIR / "config.json"
@@ -50,4 +50,5 @@ DEFAULT_CONFIG = {
     "link_mute_above": DEFAULT_LINK_MUTE_ABOVE,
     "link_points": DEFAULT_LINK_POINTS,
     "language": "zh",
+    "skin": "",
 }

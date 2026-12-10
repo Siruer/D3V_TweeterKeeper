@@ -3,7 +3,7 @@ from PyInstaller.utils.hooks import collect_data_files
 from PyInstaller.utils.hooks import collect_dynamic_libs
 from PyInstaller.utils.hooks import collect_submodules
 
-datas = [('src\\ui\\index.html', 'ui')]
+datas = [('src\\ui\\index.html', 'ui'), ('src\\ui\\skins.css', 'ui'), ('src\\ui\\skins-data.js', 'ui')]
 binaries = []
 hiddenimports = ['sounddevice', 'numpy', 'pycaw', 'pycaw.pycaw', 'comtypes', 'comtypes.client', 'comtypes.stream', 'win32api', 'win32con', 'win32gui', 'pywintypes', 'webview', 'webview.platforms.winforms', 'webview.platforms.edgechromium', 'clr']
 datas += collect_data_files('comtypes')

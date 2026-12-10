@@ -72,3 +72,11 @@ def test_load_accepts_bom(tmp_path, monkeypatch):
     payload = json.dumps({"volume": 42}, ensure_ascii=False)
     (tmp_path / "config.json").write_text(payload, encoding="utf-8-sig")
     assert config.load_config()["volume"] == 42
+
+
+def test_skin_normalize(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, 'CONFIG_DIR', tmp_path)
+    monkeypatch.setattr(config, 'CONFIG_FILE', tmp_path / 'config.json')
+    assert config.normalize_config({'skin': 'nord'})['skin'] == 'nord'
+    assert config.normalize_config({'skin': 'Bad Slug!'})['skin'] == ''
+    assert config.normalize_config({})['skin'] == ''

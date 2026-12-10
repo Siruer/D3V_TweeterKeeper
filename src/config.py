@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 import tempfile
 
 from constants import (
@@ -89,6 +90,10 @@ def normalize_config(cfg):
         normalized.get("link_mute_above"), 0, 100, DEFAULT_LINK_MUTE_ABOVE
     )
     normalized["link_points"] = normalize_points(normalized.get("link_points"))
+    skin = str(normalized.get("skin") or "")
+    if not re.fullmatch(r"[a-z0-9-]*", skin):
+        skin = ""
+    normalized["skin"] = skin
     return normalized
 
 

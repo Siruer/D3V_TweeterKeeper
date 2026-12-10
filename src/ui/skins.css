@@ -1,0 +1,768 @@
+/* 由 WorkNexus skins 自动生成；32 套，勿手改 */
+html[data-skin="fileterm-dark"] {
+  color-scheme: dark;
+  --bg-solid: hsl(0 0% 8%);
+  --bg-layer: hsl(0 0% 12%);
+  --bg-layer-hov: hsl(0 0% 14%);
+  --bg-subtle: hsl(0 0% 12%);
+  --stroke-card: hsl(0 0% 15% / 0.32);
+  --stroke-ctrl: hsl(0 0% 15% / 0.55);
+  --text-primary: hsl(0 0% 91%);
+  --text-secondary: hsl(0 0% 91% / 0.64);
+  --text-tertiary: hsl(0 0% 91% / 0.42);
+  --text-disabled: hsl(0 0% 91% / 0.42);
+  --accent: hsl(206 90% 50%);
+  --accent-hover: hsl(206 90% 50%);
+  --text-on-accent: hsl(0 0% 8%);
+  --pop-bg: hsl(0 0% 14%);
+  --tip-bg: hsl(0 0% 14%);
+  --thumb-ring: hsl(0 0% 15% / 0.55);
+  --grid-text: hsl(0 0% 91% / 0.42);
+  --grid-line: hsl(0 0% 15% / 0.32);
+  --pt-ring: hsl(0 0% 8%);
+  --sel-border: hsl(206 90% 50% / 0.45);
+}
+
+html[data-skin="oc2"] {
+  color-scheme: dark;
+  --bg-solid: hsl(0 0% 11%);
+  --bg-layer: hsl(0 0% 14%);
+  --bg-layer-hov: hsl(0 0% 16%);
+  --bg-subtle: hsl(0 0% 14%);
+  --stroke-card: hsl(0 0% 16% / 0.32);
+  --stroke-ctrl: hsl(0 0% 16% / 0.55);
+  --text-primary: hsl(0 0% 93%);
+  --text-secondary: hsl(0 0% 93% / 0.64);
+  --text-tertiary: hsl(0 0% 93% / 0.42);
+  --text-disabled: hsl(0 0% 93% / 0.42);
+  --accent: hsl(28 100% 75%);
+  --accent-hover: hsl(28 100% 75%);
+  --text-on-accent: hsl(0 0% 11%);
+  --pop-bg: hsl(0 0% 16%);
+  --tip-bg: hsl(0 0% 16%);
+  --thumb-ring: hsl(0 0% 16% / 0.55);
+  --grid-text: hsl(0 0% 93% / 0.42);
+  --grid-line: hsl(0 0% 16% / 0.32);
+  --pt-ring: hsl(0 0% 11%);
+  --sel-border: hsl(28 100% 75% / 0.45);
+}
+
+html[data-skin="amoled"] {
+  color-scheme: dark;
+  --bg-solid: hsl(0 0% 0%);
+  --bg-layer: hsl(0 0% 4%);
+  --bg-layer-hov: hsl(0 0% 6%);
+  --bg-subtle: hsl(0 0% 4%);
+  --stroke-card: hsl(0 0% 9% / 0.32);
+  --stroke-ctrl: hsl(0 0% 9% / 0.55);
+  --text-primary: hsl(0 0% 100%);
+  --text-secondary: hsl(0 0% 100% / 0.64);
+  --text-tertiary: hsl(0 0% 100% / 0.42);
+  --text-disabled: hsl(0 0% 100% / 0.42);
+  --accent: hsl(262 100% 77%);
+  --accent-hover: hsl(262 100% 77%);
+  --text-on-accent: hsl(0 0% 0%);
+  --pop-bg: hsl(0 0% 6%);
+  --tip-bg: hsl(0 0% 6%);
+  --thumb-ring: hsl(0 0% 9% / 0.55);
+  --grid-text: hsl(0 0% 100% / 0.42);
+  --grid-line: hsl(0 0% 9% / 0.32);
+  --pt-ring: hsl(0 0% 0%);
+  --sel-border: hsl(262 100% 77% / 0.45);
+}
+
+html[data-skin="dracula"] {
+  color-scheme: dark;
+  --bg-solid: hsl(235 16% 14%);
+  --bg-layer: hsl(235 16% 18%);
+  --bg-layer-hov: hsl(235 16% 20%);
+  --bg-subtle: hsl(235 16% 18%);
+  --stroke-card: hsl(235 16% 23% / 0.32);
+  --stroke-ctrl: hsl(235 16% 23% / 0.55);
+  --text-primary: hsl(60 30% 96%);
+  --text-secondary: hsl(60 30% 96% / 0.64);
+  --text-tertiary: hsl(60 30% 96% / 0.42);
+  --text-disabled: hsl(60 30% 96% / 0.42);
+  --accent: hsl(265 89% 78%);
+  --accent-hover: hsl(265 89% 78%);
+  --text-on-accent: hsl(235 16% 14%);
+  --pop-bg: hsl(235 16% 20%);
+  --tip-bg: hsl(235 16% 20%);
+  --thumb-ring: hsl(235 16% 23% / 0.55);
+  --grid-text: hsl(60 30% 96% / 0.42);
+  --grid-line: hsl(235 16% 23% / 0.32);
+  --pt-ring: hsl(235 16% 14%);
+  --sel-border: hsl(265 89% 78% / 0.45);
+}
+
+html[data-skin="catppuccin-macchiato"] {
+  color-scheme: dark;
+  --bg-solid: hsl(232 23% 18%);
+  --bg-layer: hsl(232 23% 22%);
+  --bg-layer-hov: hsl(232 23% 24%);
+  --bg-subtle: hsl(232 23% 22%);
+  --stroke-card: hsl(232 23% 27% / 0.32);
+  --stroke-ctrl: hsl(232 23% 27% / 0.55);
+  --text-primary: hsl(227 68% 88%);
+  --text-secondary: hsl(227 68% 88% / 0.64);
+  --text-tertiary: hsl(227 68% 88% / 0.42);
+  --text-disabled: hsl(227 68% 88% / 0.42);
+  --accent: hsl(220 83% 75%);
+  --accent-hover: hsl(220 83% 75%);
+  --text-on-accent: hsl(232 23% 18%);
+  --pop-bg: hsl(232 23% 24%);
+  --tip-bg: hsl(232 23% 24%);
+  --thumb-ring: hsl(232 23% 27% / 0.55);
+  --grid-text: hsl(227 68% 88% / 0.42);
+  --grid-line: hsl(232 23% 27% / 0.32);
+  --pt-ring: hsl(232 23% 18%);
+  --sel-border: hsl(220 83% 75% / 0.45);
+}
+
+html[data-skin="nord"] {
+  color-scheme: dark;
+  --bg-solid: hsl(220 16% 22%);
+  --bg-layer: hsl(220 16% 26%);
+  --bg-layer-hov: hsl(220 16% 28%);
+  --bg-subtle: hsl(220 16% 26%);
+  --stroke-card: hsl(220 16% 31% / 0.32);
+  --stroke-ctrl: hsl(220 16% 31% / 0.55);
+  --text-primary: hsl(218 27% 92%);
+  --text-secondary: hsl(218 27% 92% / 0.64);
+  --text-tertiary: hsl(218 27% 92% / 0.42);
+  --text-disabled: hsl(218 27% 92% / 0.42);
+  --accent: hsl(193 43% 67%);
+  --accent-hover: hsl(193 43% 67%);
+  --text-on-accent: hsl(220 16% 22%);
+  --pop-bg: hsl(220 16% 28%);
+  --tip-bg: hsl(220 16% 28%);
+  --thumb-ring: hsl(220 16% 31% / 0.55);
+  --grid-text: hsl(218 27% 92% / 0.42);
+  --grid-line: hsl(220 16% 31% / 0.32);
+  --pt-ring: hsl(220 16% 22%);
+  --sel-border: hsl(193 43% 67% / 0.45);
+}
+
+html[data-skin="tokyonight"] {
+  color-scheme: dark;
+  --bg-solid: hsl(235 19% 13%);
+  --bg-layer: hsl(235 19% 17%);
+  --bg-layer-hov: hsl(235 19% 19%);
+  --bg-subtle: hsl(235 19% 17%);
+  --stroke-card: hsl(235 19% 22% / 0.32);
+  --stroke-ctrl: hsl(235 19% 22% / 0.55);
+  --text-primary: hsl(229 73% 86%);
+  --text-secondary: hsl(229 73% 86% / 0.64);
+  --text-tertiary: hsl(229 73% 86% / 0.42);
+  --text-disabled: hsl(229 73% 86% / 0.42);
+  --accent: hsl(221 89% 72%);
+  --accent-hover: hsl(221 89% 72%);
+  --text-on-accent: hsl(235 19% 13%);
+  --pop-bg: hsl(235 19% 19%);
+  --tip-bg: hsl(235 19% 19%);
+  --thumb-ring: hsl(235 19% 22% / 0.55);
+  --grid-text: hsl(229 73% 86% / 0.42);
+  --grid-line: hsl(235 19% 22% / 0.32);
+  --pt-ring: hsl(235 19% 13%);
+  --sel-border: hsl(221 89% 72% / 0.45);
+}
+
+html[data-skin="one-dark"] {
+  color-scheme: dark;
+  --bg-solid: hsl(220 13% 18%);
+  --bg-layer: hsl(220 13% 22%);
+  --bg-layer-hov: hsl(220 13% 24%);
+  --bg-subtle: hsl(220 13% 22%);
+  --stroke-card: hsl(220 13% 27% / 0.32);
+  --stroke-ctrl: hsl(220 13% 27% / 0.55);
+  --text-primary: hsl(219 14% 71%);
+  --text-secondary: hsl(219 14% 71% / 0.64);
+  --text-tertiary: hsl(219 14% 71% / 0.42);
+  --text-disabled: hsl(219 14% 71% / 0.42);
+  --accent: hsl(207 82% 66%);
+  --accent-hover: hsl(207 82% 66%);
+  --text-on-accent: hsl(220 13% 18%);
+  --pop-bg: hsl(220 13% 24%);
+  --tip-bg: hsl(220 13% 24%);
+  --thumb-ring: hsl(220 13% 27% / 0.55);
+  --grid-text: hsl(219 14% 71% / 0.42);
+  --grid-line: hsl(220 13% 27% / 0.32);
+  --pt-ring: hsl(220 13% 18%);
+  --sel-border: hsl(207 82% 66% / 0.45);
+}
+
+html[data-skin="gruvbox"] {
+  color-scheme: dark;
+  --bg-solid: hsl(0 0% 16%);
+  --bg-layer: hsl(0 0% 20%);
+  --bg-layer-hov: hsl(0 0% 22%);
+  --bg-subtle: hsl(0 0% 20%);
+  --stroke-card: hsl(0 0% 25% / 0.32);
+  --stroke-ctrl: hsl(0 0% 25% / 0.55);
+  --text-primary: hsl(43 59% 81%);
+  --text-secondary: hsl(43 59% 81% / 0.64);
+  --text-tertiary: hsl(43 59% 81% / 0.42);
+  --text-disabled: hsl(43 59% 81% / 0.42);
+  --accent: hsl(157 16% 58%);
+  --accent-hover: hsl(157 16% 58%);
+  --text-on-accent: hsl(0 0% 16%);
+  --pop-bg: hsl(0 0% 22%);
+  --tip-bg: hsl(0 0% 22%);
+  --thumb-ring: hsl(0 0% 25% / 0.55);
+  --grid-text: hsl(43 59% 81% / 0.42);
+  --grid-line: hsl(0 0% 25% / 0.32);
+  --pt-ring: hsl(0 0% 16%);
+  --sel-border: hsl(157 16% 58% / 0.45);
+}
+
+html[data-skin="everforest"] {
+  color-scheme: dark;
+  --bg-solid: hsl(206 13% 20%);
+  --bg-layer: hsl(206 13% 24%);
+  --bg-layer-hov: hsl(206 13% 26%);
+  --bg-subtle: hsl(206 13% 24%);
+  --stroke-card: hsl(206 13% 29% / 0.32);
+  --stroke-ctrl: hsl(206 13% 29% / 0.55);
+  --text-primary: hsl(41 32% 75%);
+  --text-secondary: hsl(41 32% 75% / 0.64);
+  --text-tertiary: hsl(41 32% 75% / 0.42);
+  --text-disabled: hsl(41 32% 75% / 0.42);
+  --accent: hsl(83 34% 63%);
+  --accent-hover: hsl(83 34% 63%);
+  --text-on-accent: hsl(206 13% 20%);
+  --pop-bg: hsl(206 13% 26%);
+  --tip-bg: hsl(206 13% 26%);
+  --thumb-ring: hsl(206 13% 29% / 0.55);
+  --grid-text: hsl(41 32% 75% / 0.42);
+  --grid-line: hsl(206 13% 29% / 0.32);
+  --pt-ring: hsl(206 13% 20%);
+  --sel-border: hsl(83 34% 63% / 0.45);
+}
+
+html[data-skin="kanagawa"] {
+  color-scheme: dark;
+  --bg-solid: hsl(240 13% 14%);
+  --bg-layer: hsl(240 13% 18%);
+  --bg-layer-hov: hsl(240 13% 20%);
+  --bg-subtle: hsl(240 13% 18%);
+  --stroke-card: hsl(240 13% 23% / 0.32);
+  --stroke-ctrl: hsl(240 13% 23% / 0.55);
+  --text-primary: hsl(51 33% 80%);
+  --text-secondary: hsl(51 33% 80% / 0.64);
+  --text-tertiary: hsl(51 33% 80% / 0.42);
+  --text-disabled: hsl(51 33% 80% / 0.42);
+  --accent: hsl(220 54% 67%);
+  --accent-hover: hsl(220 54% 67%);
+  --text-on-accent: hsl(240 13% 14%);
+  --pop-bg: hsl(240 13% 20%);
+  --tip-bg: hsl(240 13% 20%);
+  --thumb-ring: hsl(240 13% 23% / 0.55);
+  --grid-text: hsl(51 33% 80% / 0.42);
+  --grid-line: hsl(240 13% 23% / 0.32);
+  --pt-ring: hsl(240 13% 14%);
+  --sel-border: hsl(220 54% 67% / 0.45);
+}
+
+html[data-skin="rosepine"] {
+  color-scheme: dark;
+  --bg-solid: hsl(249 22% 12%);
+  --bg-layer: hsl(249 22% 16%);
+  --bg-layer-hov: hsl(249 22% 18%);
+  --bg-subtle: hsl(249 22% 16%);
+  --stroke-card: hsl(249 22% 21% / 0.32);
+  --stroke-ctrl: hsl(249 22% 21% / 0.55);
+  --text-primary: hsl(245 50% 91%);
+  --text-secondary: hsl(245 50% 91% / 0.64);
+  --text-tertiary: hsl(245 50% 91% / 0.42);
+  --text-disabled: hsl(245 50% 91% / 0.42);
+  --accent: hsl(189 43% 73%);
+  --accent-hover: hsl(189 43% 73%);
+  --text-on-accent: hsl(249 22% 12%);
+  --pop-bg: hsl(249 22% 18%);
+  --tip-bg: hsl(249 22% 18%);
+  --thumb-ring: hsl(249 22% 21% / 0.55);
+  --grid-text: hsl(245 50% 91% / 0.42);
+  --grid-line: hsl(249 22% 21% / 0.32);
+  --pt-ring: hsl(249 22% 12%);
+  --sel-border: hsl(189 43% 73% / 0.45);
+}
+
+html[data-skin="vesper"] {
+  color-scheme: dark;
+  --bg-solid: hsl(0 0% 6%);
+  --bg-layer: hsl(0 0% 10%);
+  --bg-layer-hov: hsl(0 0% 12%);
+  --bg-subtle: hsl(0 0% 10%);
+  --stroke-card: hsl(0 0% 15% / 0.32);
+  --stroke-ctrl: hsl(0 0% 15% / 0.55);
+  --text-primary: hsl(0 0% 100%);
+  --text-secondary: hsl(0 0% 100% / 0.64);
+  --text-tertiary: hsl(0 0% 100% / 0.42);
+  --text-disabled: hsl(0 0% 100% / 0.42);
+  --accent: hsl(27 100% 80%);
+  --accent-hover: hsl(27 100% 80%);
+  --text-on-accent: hsl(0 0% 6%);
+  --pop-bg: hsl(0 0% 12%);
+  --tip-bg: hsl(0 0% 12%);
+  --thumb-ring: hsl(0 0% 15% / 0.55);
+  --grid-text: hsl(0 0% 100% / 0.42);
+  --grid-line: hsl(0 0% 15% / 0.32);
+  --pt-ring: hsl(0 0% 6%);
+  --sel-border: hsl(27 100% 80% / 0.45);
+}
+
+html[data-skin="vercel"] {
+  color-scheme: dark;
+  --bg-solid: hsl(0 0% 0%);
+  --bg-layer: hsl(0 0% 4%);
+  --bg-layer-hov: hsl(0 0% 6%);
+  --bg-subtle: hsl(0 0% 4%);
+  --stroke-card: hsl(0 0% 9% / 0.32);
+  --stroke-ctrl: hsl(0 0% 9% / 0.55);
+  --text-primary: hsl(0 0% 93%);
+  --text-secondary: hsl(0 0% 93% / 0.64);
+  --text-tertiary: hsl(0 0% 93% / 0.42);
+  --text-disabled: hsl(0 0% 93% / 0.42);
+  --accent: hsl(212 100% 48%);
+  --accent-hover: hsl(212 100% 48%);
+  --text-on-accent: hsl(0 0% 0%);
+  --pop-bg: hsl(0 0% 6%);
+  --tip-bg: hsl(0 0% 6%);
+  --thumb-ring: hsl(0 0% 9% / 0.55);
+  --grid-text: hsl(0 0% 93% / 0.42);
+  --grid-line: hsl(0 0% 9% / 0.32);
+  --pt-ring: hsl(0 0% 0%);
+  --sel-border: hsl(212 100% 48% / 0.45);
+}
+
+html[data-skin="synthwave84"] {
+  color-scheme: dark;
+  --bg-solid: hsl(250 20% 17%);
+  --bg-layer: hsl(250 20% 21%);
+  --bg-layer-hov: hsl(250 20% 23%);
+  --bg-subtle: hsl(250 20% 21%);
+  --stroke-card: hsl(250 20% 26% / 0.32);
+  --stroke-ctrl: hsl(250 20% 26% / 0.55);
+  --text-primary: hsl(0 0% 100%);
+  --text-secondary: hsl(0 0% 100% / 0.64);
+  --text-tertiary: hsl(0 0% 100% / 0.42);
+  --text-disabled: hsl(0 0% 100% / 0.42);
+  --accent: hsl(179 94% 59%);
+  --accent-hover: hsl(179 94% 59%);
+  --text-on-accent: hsl(250 20% 17%);
+  --pop-bg: hsl(250 20% 23%);
+  --tip-bg: hsl(250 20% 23%);
+  --thumb-ring: hsl(250 20% 26% / 0.55);
+  --grid-text: hsl(0 0% 100% / 0.42);
+  --grid-line: hsl(250 20% 26% / 0.32);
+  --pt-ring: hsl(250 20% 17%);
+  --sel-border: hsl(179 94% 59% / 0.45);
+}
+
+html[data-skin="nightowl"] {
+  color-scheme: dark;
+  --bg-solid: hsl(207 95% 8%);
+  --bg-layer: hsl(207 95% 12%);
+  --bg-layer-hov: hsl(207 95% 14%);
+  --bg-subtle: hsl(207 95% 12%);
+  --stroke-card: hsl(207 95% 17% / 0.32);
+  --stroke-ctrl: hsl(207 95% 17% / 0.55);
+  --text-primary: hsl(217 34% 88%);
+  --text-secondary: hsl(217 34% 88% / 0.64);
+  --text-tertiary: hsl(217 34% 88% / 0.42);
+  --text-disabled: hsl(217 34% 88% / 0.42);
+  --accent: hsl(221 100% 75%);
+  --accent-hover: hsl(221 100% 75%);
+  --text-on-accent: hsl(207 95% 8%);
+  --pop-bg: hsl(207 95% 14%);
+  --tip-bg: hsl(207 95% 14%);
+  --thumb-ring: hsl(207 95% 17% / 0.55);
+  --grid-text: hsl(217 34% 88% / 0.42);
+  --grid-line: hsl(207 95% 17% / 0.32);
+  --pt-ring: hsl(207 95% 8%);
+  --sel-border: hsl(221 100% 75% / 0.45);
+}
+
+html[data-skin="chatgpt-dark"] {
+  color-scheme: dark;
+  --bg-solid: hsl(0 0% 13%);
+  --bg-layer: hsl(0 0% 17%);
+  --bg-layer-hov: hsl(0 0% 19%);
+  --bg-subtle: hsl(0 0% 17%);
+  --stroke-card: hsl(0 0% 22% / 0.32);
+  --stroke-ctrl: hsl(0 0% 22% / 0.55);
+  --text-primary: hsl(0 0% 93%);
+  --text-secondary: hsl(0 0% 93% / 0.64);
+  --text-tertiary: hsl(0 0% 93% / 0.42);
+  --text-disabled: hsl(0 0% 93% / 0.42);
+  --accent: hsl(165 82% 35%);
+  --accent-hover: hsl(165 82% 35%);
+  --text-on-accent: hsl(0 0% 13%);
+  --pop-bg: hsl(0 0% 19%);
+  --tip-bg: hsl(0 0% 19%);
+  --thumb-ring: hsl(0 0% 22% / 0.55);
+  --grid-text: hsl(0 0% 93% / 0.42);
+  --grid-line: hsl(0 0% 22% / 0.32);
+  --pt-ring: hsl(0 0% 13%);
+  --sel-border: hsl(165 82% 35% / 0.45);
+}
+
+html[data-skin="gemini-dark"] {
+  color-scheme: dark;
+  --bg-solid: hsl(240 3% 8%);
+  --bg-layer: hsl(240 3% 12%);
+  --bg-layer-hov: hsl(240 3% 14%);
+  --bg-subtle: hsl(240 3% 12%);
+  --stroke-card: hsl(240 3% 17% / 0.32);
+  --stroke-ctrl: hsl(240 3% 17% / 0.55);
+  --text-primary: hsl(0 0% 89%);
+  --text-secondary: hsl(0 0% 89% / 0.64);
+  --text-tertiary: hsl(0 0% 89% / 0.42);
+  --text-disabled: hsl(0 0% 89% / 0.42);
+  --accent: hsl(217 89% 76%);
+  --accent-hover: hsl(217 89% 76%);
+  --text-on-accent: hsl(240 3% 8%);
+  --pop-bg: hsl(240 3% 14%);
+  --tip-bg: hsl(240 3% 14%);
+  --thumb-ring: hsl(240 3% 17% / 0.55);
+  --grid-text: hsl(0 0% 89% / 0.42);
+  --grid-line: hsl(240 3% 17% / 0.32);
+  --pt-ring: hsl(240 3% 8%);
+  --sel-border: hsl(217 89% 76% / 0.45);
+}
+
+html[data-skin="grok-dark"] {
+  color-scheme: dark;
+  --bg-solid: hsl(0 0% 0%);
+  --bg-layer: hsl(0 0% 4%);
+  --bg-layer-hov: hsl(0 0% 6%);
+  --bg-subtle: hsl(0 0% 4%);
+  --stroke-card: hsl(0 0% 9% / 0.32);
+  --stroke-ctrl: hsl(0 0% 9% / 0.55);
+  --text-primary: hsl(0 0% 100%);
+  --text-secondary: hsl(0 0% 100% / 0.64);
+  --text-tertiary: hsl(0 0% 100% / 0.42);
+  --text-disabled: hsl(0 0% 100% / 0.42);
+  --accent: hsl(0 0% 100%);
+  --accent-hover: hsl(0 0% 100%);
+  --text-on-accent: hsl(0 0% 0%);
+  --pop-bg: hsl(0 0% 6%);
+  --tip-bg: hsl(0 0% 6%);
+  --thumb-ring: hsl(0 0% 9% / 0.55);
+  --grid-text: hsl(0 0% 100% / 0.42);
+  --grid-line: hsl(0 0% 9% / 0.32);
+  --pt-ring: hsl(0 0% 0%);
+  --sel-border: hsl(0 0% 100% / 0.45);
+}
+
+html[data-skin="claude-dark"] {
+  color-scheme: dark;
+  --bg-solid: hsl(60 3% 15%);
+  --bg-layer: hsl(60 3% 19%);
+  --bg-layer-hov: hsl(60 3% 21%);
+  --bg-subtle: hsl(60 3% 19%);
+  --stroke-card: hsl(60 3% 24% / 0.32);
+  --stroke-ctrl: hsl(60 3% 24% / 0.55);
+  --text-primary: hsl(48 25% 92%);
+  --text-secondary: hsl(48 25% 92% / 0.64);
+  --text-tertiary: hsl(48 25% 92% / 0.42);
+  --text-disabled: hsl(48 25% 92% / 0.42);
+  --accent: hsl(15 63% 60%);
+  --accent-hover: hsl(15 63% 60%);
+  --text-on-accent: hsl(60 3% 15%);
+  --pop-bg: hsl(60 3% 21%);
+  --tip-bg: hsl(60 3% 21%);
+  --thumb-ring: hsl(60 3% 24% / 0.55);
+  --grid-text: hsl(48 25% 92% / 0.42);
+  --grid-line: hsl(60 3% 24% / 0.32);
+  --pt-ring: hsl(60 3% 15%);
+  --sel-border: hsl(15 63% 60% / 0.45);
+}
+
+html[data-skin="deepseek-dark"] {
+  color-scheme: dark;
+  --bg-solid: hsl(220 5% 9%);
+  --bg-layer: hsl(240 3% 14%);
+  --bg-layer-hov: hsl(240 3% 16%);
+  --bg-subtle: hsl(240 3% 14%);
+  --stroke-card: hsl(220 4% 17% / 0.32);
+  --stroke-ctrl: hsl(220 4% 17% / 0.55);
+  --text-primary: hsl(220 15% 93%);
+  --text-secondary: hsl(220 15% 93% / 0.64);
+  --text-tertiary: hsl(220 15% 93% / 0.42);
+  --text-disabled: hsl(220 15% 93% / 0.42);
+  --accent: hsl(218 98% 70%);
+  --accent-hover: hsl(218 98% 70%);
+  --text-on-accent: hsl(220 5% 9%);
+  --pop-bg: hsl(240 3% 16%);
+  --tip-bg: hsl(240 3% 16%);
+  --thumb-ring: hsl(220 4% 17% / 0.55);
+  --grid-text: hsl(220 15% 93% / 0.42);
+  --grid-line: hsl(220 4% 17% / 0.32);
+  --pt-ring: hsl(220 5% 9%);
+  --sel-border: hsl(218 98% 70% / 0.45);
+}
+
+html[data-skin="firefox-dark"] {
+  color-scheme: dark;
+  --bg-solid: hsl(248 11% 12%);
+  --bg-layer: hsl(247 9% 18%);
+  --bg-layer-hov: hsl(247 9% 20%);
+  --bg-subtle: hsl(247 9% 18%);
+  --stroke-card: hsl(248 8% 25% / 0.32);
+  --stroke-ctrl: hsl(248 8% 25% / 0.55);
+  --text-primary: hsl(240 20% 97%);
+  --text-secondary: hsl(240 20% 97% / 0.64);
+  --text-tertiary: hsl(240 20% 97% / 0.42);
+  --text-disabled: hsl(240 20% 97% / 0.42);
+  --accent: hsl(204 100% 47%);
+  --accent-hover: hsl(204 100% 47%);
+  --text-on-accent: hsl(248 11% 12%);
+  --pop-bg: hsl(247 9% 20%);
+  --tip-bg: hsl(247 9% 20%);
+  --thumb-ring: hsl(248 8% 25% / 0.55);
+  --grid-text: hsl(240 20% 97% / 0.42);
+  --grid-line: hsl(248 8% 25% / 0.32);
+  --pt-ring: hsl(248 11% 12%);
+  --sel-border: hsl(204 100% 47% / 0.45);
+}
+
+html[data-skin="edge-dark"] {
+  color-scheme: dark;
+  --bg-solid: hsl(0 0% 12%);
+  --bg-layer: hsl(0 0% 16%);
+  --bg-layer-hov: hsl(0 0% 18%);
+  --bg-subtle: hsl(0 0% 16%);
+  --stroke-card: hsl(0 0% 24% / 0.32);
+  --stroke-ctrl: hsl(0 0% 24% / 0.55);
+  --text-primary: hsl(0 0% 95%);
+  --text-secondary: hsl(0 0% 95% / 0.64);
+  --text-tertiary: hsl(0 0% 95% / 0.42);
+  --text-disabled: hsl(0 0% 95% / 0.42);
+  --accent: hsl(199 100% 65%);
+  --accent-hover: hsl(199 100% 65%);
+  --text-on-accent: hsl(0 0% 12%);
+  --pop-bg: hsl(0 0% 18%);
+  --tip-bg: hsl(0 0% 18%);
+  --thumb-ring: hsl(0 0% 24% / 0.55);
+  --grid-text: hsl(0 0% 95% / 0.42);
+  --grid-line: hsl(0 0% 24% / 0.32);
+  --pt-ring: hsl(0 0% 12%);
+  --sel-border: hsl(199 100% 65% / 0.45);
+}
+
+html[data-skin="chrome-dark"] {
+  color-scheme: dark;
+  --bg-solid: hsl(230 4% 13%);
+  --bg-layer: hsl(225 4% 17%);
+  --bg-layer-hov: hsl(225 4% 19%);
+  --bg-subtle: hsl(225 4% 17%);
+  --stroke-card: hsl(225 5% 23% / 0.32);
+  --stroke-ctrl: hsl(225 5% 23% / 0.55);
+  --text-primary: hsl(230 12% 93%);
+  --text-secondary: hsl(230 12% 93% / 0.64);
+  --text-tertiary: hsl(230 12% 93% / 0.42);
+  --text-disabled: hsl(230 12% 93% / 0.42);
+  --accent: hsl(217 89% 76%);
+  --accent-hover: hsl(217 89% 76%);
+  --text-on-accent: hsl(230 4% 13%);
+  --pop-bg: hsl(225 4% 19%);
+  --tip-bg: hsl(225 4% 19%);
+  --thumb-ring: hsl(225 5% 23% / 0.55);
+  --grid-text: hsl(230 12% 93% / 0.42);
+  --grid-line: hsl(225 5% 23% / 0.32);
+  --pt-ring: hsl(230 4% 13%);
+  --sel-border: hsl(217 89% 76% / 0.45);
+}
+
+html[data-skin="catppuccin-latte"] {
+  color-scheme: light;
+  --bg-solid: hsl(228 22% 95%);
+  --bg-layer: hsl(227 33% 96%);
+  --bg-layer-hov: hsl(227 33% 98%);
+  --bg-subtle: hsl(227 33% 96%);
+  --stroke-card: hsl(229 14% 87% / 0.32);
+  --stroke-ctrl: hsl(229 14% 87% / 0.55);
+  --text-primary: hsl(233 16% 35%);
+  --text-secondary: hsl(233 16% 35% / 0.64);
+  --text-tertiary: hsl(233 16% 35% / 0.42);
+  --text-disabled: hsl(233 16% 35% / 0.42);
+  --accent: hsl(197 92% 46%);
+  --accent-hover: hsl(197 92% 46%);
+  --text-on-accent: hsl(228 22% 95%);
+  --pop-bg: hsl(227 33% 98%);
+  --tip-bg: hsl(227 33% 98%);
+  --thumb-ring: hsl(229 14% 87% / 0.55);
+  --grid-text: hsl(233 16% 35% / 0.42);
+  --grid-line: hsl(229 14% 87% / 0.32);
+  --pt-ring: hsl(228 22% 95%);
+  --sel-border: hsl(197 92% 46% / 0.45);
+}
+
+html[data-skin="everforest-light"] {
+  color-scheme: light;
+  --bg-solid: hsl(44 78% 94%);
+  --bg-layer: hsl(43 45% 90%);
+  --bg-layer-hov: hsl(43 45% 92%);
+  --bg-subtle: hsl(43 45% 90%);
+  --stroke-card: hsl(43 28% 80% / 0.32);
+  --stroke-ctrl: hsl(43 28% 80% / 0.55);
+  --text-primary: hsl(200 10% 40%);
+  --text-secondary: hsl(200 10% 40% / 0.64);
+  --text-tertiary: hsl(200 10% 40% / 0.42);
+  --text-disabled: hsl(200 10% 40% / 0.42);
+  --accent: hsl(75 55% 35%);
+  --accent-hover: hsl(75 55% 35%);
+  --text-on-accent: hsl(44 78% 94%);
+  --pop-bg: hsl(43 45% 92%);
+  --tip-bg: hsl(43 45% 92%);
+  --thumb-ring: hsl(43 28% 80% / 0.55);
+  --grid-text: hsl(200 10% 40% / 0.42);
+  --grid-line: hsl(43 28% 80% / 0.32);
+  --pt-ring: hsl(44 78% 94%);
+  --sel-border: hsl(75 55% 35% / 0.45);
+}
+
+html[data-skin="github-light"] {
+  color-scheme: light;
+  --bg-solid: hsl(0 0% 100%);
+  --bg-layer: hsl(210 29% 97%);
+  --bg-layer-hov: hsl(210 29% 99%);
+  --bg-subtle: hsl(210 29% 97%);
+  --stroke-card: hsl(210 16% 88% / 0.32);
+  --stroke-ctrl: hsl(210 16% 88% / 0.55);
+  --text-primary: hsl(210 13% 18%);
+  --text-secondary: hsl(210 13% 18% / 0.64);
+  --text-tertiary: hsl(210 13% 18% / 0.42);
+  --text-disabled: hsl(210 13% 18% / 0.42);
+  --accent: hsl(212 92% 45%);
+  --accent-hover: hsl(212 92% 45%);
+  --text-on-accent: hsl(0 0% 100%);
+  --pop-bg: hsl(210 29% 99%);
+  --tip-bg: hsl(210 29% 99%);
+  --thumb-ring: hsl(210 16% 88% / 0.55);
+  --grid-text: hsl(210 13% 18% / 0.42);
+  --grid-line: hsl(210 16% 88% / 0.32);
+  --pt-ring: hsl(0 0% 100%);
+  --sel-border: hsl(212 92% 45% / 0.45);
+}
+
+html[data-skin="nord-light"] {
+  color-scheme: light;
+  --bg-solid: hsl(220 26% 95%);
+  --bg-layer: hsl(0 0% 100%);
+  --bg-layer-hov: hsl(0 0% 100%);
+  --bg-subtle: hsl(0 0% 100%);
+  --stroke-card: hsl(216 18% 84% / 0.32);
+  --stroke-ctrl: hsl(216 18% 84% / 0.55);
+  --text-primary: hsl(220 16% 22%);
+  --text-secondary: hsl(220 16% 22% / 0.64);
+  --text-tertiary: hsl(220 16% 22% / 0.42);
+  --text-disabled: hsl(220 16% 22% / 0.42);
+  --accent: hsl(213 32% 52%);
+  --accent-hover: hsl(213 32% 52%);
+  --text-on-accent: hsl(220 26% 95%);
+  --pop-bg: hsl(0 0% 100%);
+  --tip-bg: hsl(0 0% 100%);
+  --thumb-ring: hsl(216 18% 84% / 0.55);
+  --grid-text: hsl(220 16% 22% / 0.42);
+  --grid-line: hsl(216 18% 84% / 0.32);
+  --pt-ring: hsl(220 26% 95%);
+  --sel-border: hsl(213 32% 52% / 0.45);
+}
+
+html[data-skin="one-light"] {
+  color-scheme: light;
+  --bg-solid: hsl(220 14% 98%);
+  --bg-layer: hsl(0 0% 100%);
+  --bg-layer-hov: hsl(0 0% 100%);
+  --bg-subtle: hsl(0 0% 100%);
+  --stroke-card: hsl(240 9% 86% / 0.32);
+  --stroke-ctrl: hsl(240 9% 86% / 0.55);
+  --text-primary: hsl(230 11% 24%);
+  --text-secondary: hsl(230 11% 24% / 0.64);
+  --text-tertiary: hsl(230 11% 24% / 0.42);
+  --text-disabled: hsl(230 11% 24% / 0.42);
+  --accent: hsl(222 87% 60%);
+  --accent-hover: hsl(222 87% 60%);
+  --text-on-accent: hsl(220 14% 98%);
+  --pop-bg: hsl(0 0% 100%);
+  --tip-bg: hsl(0 0% 100%);
+  --thumb-ring: hsl(240 9% 86% / 0.55);
+  --grid-text: hsl(230 11% 24% / 0.42);
+  --grid-line: hsl(240 9% 86% / 0.32);
+  --pt-ring: hsl(220 14% 98%);
+  --sel-border: hsl(222 87% 60% / 0.45);
+}
+
+html[data-skin="rosepine-dawn"] {
+  color-scheme: light;
+  --bg-solid: hsl(34 57% 98%);
+  --bg-layer: hsl(33 36% 94%);
+  --bg-layer-hov: hsl(33 36% 96%);
+  --bg-subtle: hsl(33 36% 94%);
+  --stroke-card: hsl(33 25% 87% / 0.32);
+  --stroke-ctrl: hsl(33 25% 87% / 0.55);
+  --text-primary: hsl(248 25% 32%);
+  --text-secondary: hsl(248 25% 32% / 0.64);
+  --text-tertiary: hsl(248 25% 32% / 0.42);
+  --text-disabled: hsl(248 25% 32% / 0.42);
+  --accent: hsl(201 52% 33%);
+  --accent-hover: hsl(201 52% 33%);
+  --text-on-accent: hsl(34 57% 98%);
+  --pop-bg: hsl(33 36% 96%);
+  --tip-bg: hsl(33 36% 96%);
+  --thumb-ring: hsl(33 25% 87% / 0.55);
+  --grid-text: hsl(248 25% 32% / 0.42);
+  --grid-line: hsl(33 25% 87% / 0.32);
+  --pt-ring: hsl(34 57% 98%);
+  --sel-border: hsl(201 52% 33% / 0.45);
+}
+
+html[data-skin="solarized-light"] {
+  color-scheme: light;
+  --bg-solid: hsl(44 87% 94%);
+  --bg-layer: hsl(44 60% 86%);
+  --bg-layer-hov: hsl(44 60% 88%);
+  --bg-subtle: hsl(44 60% 86%);
+  --stroke-card: hsl(44 42% 76% / 0.32);
+  --stroke-ctrl: hsl(44 42% 76% / 0.55);
+  --text-primary: hsl(192 81% 14%);
+  --text-secondary: hsl(192 81% 14% / 0.64);
+  --text-tertiary: hsl(192 81% 14% / 0.42);
+  --text-disabled: hsl(192 81% 14% / 0.42);
+  --accent: hsl(205 69% 49%);
+  --accent-hover: hsl(205 69% 49%);
+  --text-on-accent: hsl(44 87% 94%);
+  --pop-bg: hsl(44 60% 88%);
+  --tip-bg: hsl(44 60% 88%);
+  --thumb-ring: hsl(44 42% 76% / 0.55);
+  --grid-text: hsl(192 81% 14% / 0.42);
+  --grid-line: hsl(44 42% 76% / 0.32);
+  --pt-ring: hsl(44 87% 94%);
+  --sel-border: hsl(205 69% 49% / 0.45);
+}
+
+html[data-skin="midnight-broadcast"] {
+  color-scheme: dark;
+  --bg-solid: hsl(240 20% 4%);
+  --bg-layer: hsl(240 14% 9%);
+  --bg-layer-hov: hsl(240 14% 11%);
+  --bg-subtle: hsl(240 14% 9%);
+  --stroke-card: hsl(240 10% 18% / 0.32);
+  --stroke-ctrl: hsl(240 10% 18% / 0.55);
+  --text-primary: hsl(45 30% 95%);
+  --text-secondary: hsl(45 30% 95% / 0.64);
+  --text-tertiary: hsl(45 30% 95% / 0.42);
+  --text-disabled: hsl(45 30% 95% / 0.42);
+  --accent: hsl(348 94% 56%);
+  --accent-hover: hsl(348 94% 56%);
+  --text-on-accent: hsl(240 20% 4%);
+  --pop-bg: hsl(240 14% 11%);
+  --tip-bg: hsl(240 14% 11%);
+  --thumb-ring: hsl(240 10% 18% / 0.55);
+  --grid-text: hsl(45 30% 95% / 0.42);
+  --grid-line: hsl(240 10% 18% / 0.32);
+  --pt-ring: hsl(240 20% 4%);
+  --sel-border: hsl(348 94% 56% / 0.45);
+}
