@@ -211,7 +211,7 @@
   .sim-row input[type=range]::-webkit-slider-thumb { background: var(--warn); }
 
   /* ── 底部操作行 ────────────────────────────────────────── */
-  .footer { display: flex; gap: 6px; padding: 10px 12px 12px; }
+  .footer { display: flex; gap: 6px; padding: 10px 12px 12px; margin-top: auto; }
   .footer button {
     padding: 7px 12px; border: 1px solid var(--stroke-ctrl); border-radius: var(--r-ctrl);
     background: var(--bg-subtle); color: var(--text-secondary);
@@ -259,7 +259,8 @@
   }
   .skin-item:hover { background:var(--bg-layer-hov); color:var(--text-primary); }
   .skin-item.active { border-color:var(--accent); color:var(--accent); }
-  .skin-dot { width:12px; height:12px; border-radius:3px; flex-shrink:0; border:1px solid var(--stroke-ctrl); }
+  .skin-dots { display: flex; gap: 2px; flex-shrink: 0; }
+  .skin-dots i { width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--stroke-ctrl); }
 
   /* ═══ 界面样式（与配色皮肤正交）：refined=精修 Fluent / soft=柔光玻璃 ═══ */
   /* A · 精修：去卡片框，靠留白分组；频率下划线页签；幽灵按钮 */
@@ -491,7 +492,7 @@ const I18N = {
     hint: '拖节点编辑 · 双击加点 · 右键删点 · 拖红线改阈值',
     reset: '重置', mute: '静音', unmute: '取消静音',
     autostart: '开机自启', silent: '完全静默', quit: '退出',
-    settings: '设置', language: '语言', theme: '主题', themeDefault: '默认深色',
+    settings: '设置', language: '语言', theme: '主题', themeDefault: '内置',
     style: '样式', styleClassic: '经典', styleRefined: '精修', styleSoft: '柔光',
     reviveHint: '静默唤回热键：',
     silentTitle: '进入完全静默模式？',
@@ -514,7 +515,7 @@ const I18N = {
     hint: 'Drag to edit · Dbl-click add · Right-click delete · Drag red line',
     reset: 'Reset', mute: 'Mute', unmute: 'Unmute',
     autostart: 'Autostart', silent: 'Silent mode', quit: 'Quit',
-    settings: 'Settings', language: 'Language', theme: 'Theme', themeDefault: 'Default dark',
+    settings: 'Settings', language: 'Language', theme: 'Theme', themeDefault: 'Built-in',
     style: 'Style', styleClassic: 'Classic', styleRefined: 'Refined', styleSoft: 'Soft',
     reviveHint: 'Revive hotkey:',
     silentTitle: 'Enter fully silent mode?',
@@ -627,7 +628,8 @@ function buildSkinGrid() {
   const grid = $('skinGrid');
   if (!grid) return;
   const current = S.skin || '';
-  const items = [{ slug: '', name: t('themeDefault'), colors: [null, null, null] }]
+  const cleanName = name => name.replace(/\s*(暗色|深色|浅色|纯黑)$/, '');
+  const items = [{ slug: '', name: t('themeDefault'), colors: null }]
     .concat(typeof TK_SKINS !== 'undefined' ? TK_SKINS : []);
   grid.innerHTML = '';
   items.forEach(item => {
@@ -635,13 +637,16 @@ function buildSkinGrid() {
     btn.type = 'button';
     btn.className = 'skin-item' + ((item.slug || '') === current ? ' active' : '');
     btn.dataset.skin = item.slug || '';
-    const dot = document.createElement('span');
-    dot.className = 'skin-dot';
-    dot.style.background = item.colors && item.colors[0]
-      ? `linear-gradient(135deg, ${item.colors[0]}, ${item.colors[1] || item.colors[0]})`
-      : 'var(--accent)';
-    btn.appendChild(dot);
-    btn.appendChild(document.createTextNode(item.name));
+    // 学 nexus：双色圆点（主色 + 背景色）
+    const dots = document.createElement('span');
+    dots.className = 'skin-dots';
+    const accent = item.colors && item.colors[1] ? item.colors[1] : 'var(--accent)';
+    const back = item.colors && item.colors[0] ? item.colors[0] : 'var(--bg-solid)';
+    const d1 = document.createElement('i'); d1.style.background = accent;
+    const d2 = document.createElement('i'); d2.style.background = back;
+    dots.appendChild(d1); dots.appendChild(d2);
+    btn.appendChild(dots);
+    btn.appendChild(document.createTextNode(cleanName(item.name)));
     btn.onclick = () => applySkin(item.slug || '', true);
     grid.appendChild(btn);
   });

@@ -130,6 +130,8 @@ class WebUI:
             hidden=True,
             resizable=False,
             easy_drag=False,
+            # 真透明窗口：面板圆角外应透出桌面，而不是露出方角窗口底色
+            transparent=True,
         )
         self.window.events.loaded += self._on_loaded
         return self.window
