@@ -125,6 +125,7 @@ class WebUI:
     def _on_loaded(self):
         self._loaded = True
         debug_log("webview page loaded")
+        self._send_active(self._visible)
 
     def _move_bottom_right(self):
         try:
@@ -185,6 +186,7 @@ class WebUI:
     def hide(self):
         if not self.window:
             return
+        self._send_active(False)
         try:
             self.window.hide()
         except Exception as exc:
@@ -212,14 +214,36 @@ class WebUI:
         except Exception:
             pass
 
+    def _send_active(self, active):
+        """经推送队列通知前端启停绘制；避免在 JS 回调线程里同步 evaluate。"""
+        if not self.window:
+            return
+        try:
+            while True:
+                self._push_queue.get_nowait()
+        except queue.Empty:
+            pass
+        try:
+            self._push_queue.put_nowait(("active", bool(active)))
+        except Exception:
+            pass
+
     def _push_loop(self):
         while True:
-            snapshot = self._push_queue.get()
+            item = self._push_queue.get()
             window = self.window
-            if not window or not self._visible or not self._loaded:
+            if not window:
                 continue
             try:
-                payload = json.dumps(snapshot, ensure_ascii=False)
+                if isinstance(item, tuple) and item and item[0] == "active":
+                    if self._loaded:
+                        window.evaluate_js(
+                            "window.tkActive && window.tkActive(%s)" % ("true" if item[1] else "false")
+                        )
+                    continue
+                if not self._visible or not self._loaded:
+                    continue
+                payload = json.dumps(item, ensure_ascii=False)
                 window.evaluate_js(f"window.tkPush && tkPush({payload})")
             except Exception:
                 pass

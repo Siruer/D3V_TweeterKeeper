@@ -59,6 +59,7 @@
   .led.off { background: var(--text-disabled); box-shadow: none; animation: none; }
   .led.warn { background: var(--warn); box-shadow: 0 0 7px rgba(252,225,0,.7); animation: none; }
   @keyframes pulse { 50% { opacity: .5; } }
+  body.idle .led { animation: none; }
   .app-name { font-size: 13px; font-weight: 600; color: var(--text-primary); }
   .status-text {
     margin-left: auto; font-size: 12px; color: var(--text-secondary);
@@ -544,7 +545,7 @@ function applySnap(snap) {
 /* 后端主动推送入口 */
 window.tkPush = snap => applySnap(snap);
 let shownAt = 0;
-window.tkShown = () => { shownAt = Date.now(); refresh(); };
+window.tkShown = () => { shownAt = Date.now(); tkActive(true); refresh(); };
 
 /* 全局 JS 错误上报：写入后端 debug.log，避免白屏时无从排查 */
 function reportError(msg) {
@@ -625,7 +626,17 @@ function refresh() {
    波形动画
    ════════════════════════════════════════════════════════════ */
 const wave = $('waveCanvas'), wctx = wave.getContext('2d');
-let phase = 0, ampSmooth = 0;
+let phase = 0, ampSmooth = 0, uiActive = true, lastFrameTs = 0;
+
+/* 面板隐藏时后端会调 tkActive(false)：彻底停掉重绘，否则 WebView2
+   会在后台持续 60fps 渲染 canvas，空烧 GPU/CPU。 */
+window.tkActive = v => {
+  const on = !!v;
+  const was = uiActive;
+  uiActive = on;
+  document.body.classList.toggle('idle', !on);
+  if (on && !was) { lastFrameTs = 0; requestAnimationFrame(drawWave); }
+};
 
 function fitCanvas(cv) {
   const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
@@ -634,6 +645,10 @@ function fitCanvas(cv) {
 }
 
 function drawWave() {
+  if (!uiActive) return;
+  const now = performance.now();
+  if (now - lastFrameTs < 32) { requestAnimationFrame(drawWave); return; }  // ≈30fps
+  lastFrameTs = now;
   const r = wave.getBoundingClientRect(), W = r.width, H = r.height, mid = H / 2;
   wctx.clearRect(0, 0, W, H);
 
@@ -656,10 +671,7 @@ function drawWave() {
   grad.addColorStop(1, 'rgba(96,205,255,.12)');
   wctx.strokeStyle = grad;
   wctx.lineWidth = 1.5;
-  wctx.shadowColor = eff.muted ? 'transparent' : 'rgba(96,205,255,.4)';
-  wctx.shadowBlur = 6;
   wctx.stroke();
-  wctx.shadowBlur = 0;
 
   if (!eff.muted && ampSmooth > 0.005) {
     wctx.beginPath();
@@ -1004,6 +1016,7 @@ document.addEventListener('keydown', e => {
 });
 window.addEventListener('blur', () => {
   if (isMock || !api) return;
+  tkActive(false);
   // 刚显示的短窗口内不自动隐藏（无激活显示时 blur 会误触发），
   // 延迟后再确认焦点确实不在面板上才隐藏
   setTimeout(() => {
@@ -1011,6 +1024,7 @@ window.addEventListener('blur', () => {
     if (!document.hasFocus()) api.hide_window();
   }, 150);
 });
+window.addEventListener('focus', () => { if (!isMock) tkActive(true); });
 
 let toastTimer;
 function toast(msg) {
