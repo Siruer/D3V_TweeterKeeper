@@ -1,0 +1,45 @@
+{
+  "points_default": [
+    { "x": 40, "y": 10 },
+    { "x": 45, "y": 8 },
+    { "x": 50, "y": 6 },
+    { "x": 55, "y": 4 },
+    { "x": 60, "y": 3 },
+    { "x": 65, "y": 2 },
+    { "x": 80, "y": 1 }
+  ],
+  "points_sparse": [
+    { "x": 30, "y": 12 },
+    { "x": 70, "y": 2 }
+  ],
+  "cases": [
+    { "mode": "step", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": null },
+    { "mode": "step", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 0 },
+    { "mode": "step", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 39 },
+    { "mode": "step", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 40 },
+    { "mode": "step", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 44 },
+    { "mode": "step", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 45 },
+    { "mode": "step", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 52 },
+    { "mode": "step", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 60 },
+    { "mode": "step", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 79 },
+    { "mode": "step", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 80 },
+    { "mode": "step", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 81 },
+    { "mode": "step", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 100 },
+    { "mode": "smooth", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": null },
+    { "mode": "smooth", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 0 },
+    { "mode": "smooth", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 40 },
+    { "mode": "smooth", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 42 },
+    { "mode": "smooth", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 47 },
+    { "mode": "smooth", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 55 },
+    { "mode": "smooth", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 65 },
+    { "mode": "smooth", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 80 },
+    { "mode": "smooth", "points": "points_default", "mute_above": 80, "fallback": 7, "system_volume": 81 },
+    { "mode": "smooth", "points": "points_sparse", "mute_above": 50, "fallback": 3, "system_volume": 20 },
+    { "mode": "smooth", "points": "points_sparse", "mute_above": 50, "fallback": 3, "system_volume": 35 },
+    { "mode": "smooth", "points": "points_sparse", "mute_above": 50, "fallback": 3, "system_volume": 50 },
+    { "mode": "smooth", "points": "points_sparse", "mute_above": 50, "fallback": 3, "system_volume": 51 },
+    { "mode": "step", "points": "points_sparse", "mute_above": 50, "fallback": 3, "system_volume": 35 },
+    { "mode": "step", "points": "points_sparse", "mute_above": 50, "fallback": 3, "system_volume": 69 },
+    { "mode": "step", "points": "points_sparse", "mute_above": 100, "fallback": 3, "system_volume": 100 }
+  ]
+}

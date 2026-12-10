@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 APP_NAME = "TweeterKeeper"
+VERSION = "2.1.0"
 REG_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 CONFIG_DIR = Path(os.environ.get("APPDATA", ".")) / APP_NAME
 CONFIG_FILE = CONFIG_DIR / "config.json"

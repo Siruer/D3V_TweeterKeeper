@@ -4,6 +4,7 @@
 import ctypes
 import ctypes.wintypes
 import threading
+import time
 
 from audio import (
     SYSTEM_VOLUME_API_AVAILABLE,
@@ -22,8 +23,38 @@ from constants import (
     REVIVE_HOTKEY_VK,
     SUPPORTED_FREQUENCIES,
     SUPPORTED_LANGUAGES,
+    VERSION,
 )
-from winutil import debug_log, get_autostart, set_autostart
+from winutil import debug_log, get_autostart, get_autostart_command, set_autostart, autostart_command
+
+
+def compute_linked_volume(system_volume, points, mute_above, mode, fallback_volume):
+    """纯函数：返回 (auto_muted, volume)。与前端 computeEffective 保持同一语义。"""
+    if system_volume is None:
+        return False, float(fallback_volume)
+    if system_volume > mute_above:
+        return True, 0.0
+
+    pts = normalize_points(points)
+    if not pts:
+        return False, float(fallback_volume)
+
+    if mode == LINK_MODE_SMOOTH:
+        if system_volume <= pts[0]["x"]:
+            return False, float(pts[0]["y"])
+        if system_volume >= pts[-1]["x"]:
+            return False, float(pts[-1]["y"])
+        for a, b in zip(pts, pts[1:]):
+            if a["x"] <= system_volume <= b["x"]:
+                span = b["x"] - a["x"] or 1
+                t = (system_volume - a["x"]) / span
+                return False, a["y"] + (b["y"] - a["y"]) * t
+        return False, float(pts[-1]["y"])
+
+    for p in pts:
+        if system_volume <= p["x"]:
+            return False, float(p["y"])
+    return False, float(pts[-1]["y"])
 
 
 class TweeterKeeperApp:
@@ -46,6 +77,7 @@ class TweeterKeeperApp:
         self._auto_link_muted = False
         self._last_tray_active = None
         self._system_reader_reset = False
+        self._audio_error = None
 
         self.player = AudioEngine()
         self.player.on_restart = self._on_audio_restart
@@ -53,6 +85,7 @@ class TweeterKeeperApp:
         self._apply_audio_state(rebuild_tray=False)
 
     def _on_audio_restart(self, ok, was_active, stalled, reason="unknown"):
+        self._audio_error = None if ok else f"音频流重建失败 ({reason})"
         debug_log(f"audio stream restarted: ok={ok} was_active={was_active} stalled={stalled} reason={reason}")
 
     def on_system_resume(self):
@@ -63,8 +96,10 @@ class TweeterKeeperApp:
             self._system_volume_error = None
         self._system_reader_reset = True
         try:
-            self.player.restart()
+            ok = self.player.restart()
+            self._audio_error = None if ok else "音频流重建失败 (resume)"
         except Exception as exc:
+            self._audio_error = f"音频流重建异常: {exc}"
             debug_log(f"player.restart on resume failed: {exc!r}")
         self._apply_audio_state()
 
@@ -92,32 +127,10 @@ class TweeterKeeperApp:
 
     # ── 联动计算 ──────────────────────────────────────────────────────────────
     def _compute_linked_volume(self, system_volume, points, mute_above, mode):
-        """返回 (auto_muted, volume)。平滑模式做线性插值，音量可为小数。"""
-        if system_volume is None:
-            return False, float(self.config.get("volume", 0))
-        if system_volume > mute_above:
-            return True, 0.0
-
-        pts = normalize_points(points)
-        if not pts:
-            return False, float(self.config.get("volume", 0))
-
-        if mode == LINK_MODE_SMOOTH:
-            if system_volume <= pts[0]["x"]:
-                return False, float(pts[0]["y"])
-            if system_volume >= pts[-1]["x"]:
-                return False, float(pts[-1]["y"])
-            for a, b in zip(pts, pts[1:]):
-                if a["x"] <= system_volume <= b["x"]:
-                    span = b["x"] - a["x"] or 1
-                    t = (system_volume - a["x"]) / span
-                    return False, a["y"] + (b["y"] - a["y"]) * t
-            return False, float(pts[-1]["y"])
-
-        for p in pts:
-            if system_volume <= p["x"]:
-                return False, float(p["y"])
-        return False, float(pts[-1]["y"])
+        """返回 (auto_muted, volume)；纯函数实现见 compute_linked_volume。"""
+        return compute_linked_volume(
+            system_volume, points, mute_above, mode, self.config.get("volume", 0)
+        )
 
     def _apply_audio_state(self, rebuild_tray=True):
         with self._config_lock:
@@ -168,6 +181,8 @@ class TweeterKeeperApp:
                 "effective_volume": round(self._effective_volume, 2),
                 "effective_muted": self._effective_muted,
                 "auto_muted": self._auto_link_muted,
+                "audio_error": self._audio_error,
+                "version": VERSION,
             }
 
     # ── 前端动作 ──────────────────────────────────────────────────────────────
@@ -339,9 +354,20 @@ class TweeterKeeperApp:
         with self._config_lock:
             self.config["silent_mode"] = True
             save_config(self.config)
+        self._start_hotkey_listener()
+        # 先确认热键真的注册成功，否则托盘一藏就永久不可达
+        deadline = time.time() + 0.6
+        while time.time() < deadline and not self._hotkey_registered:
+            time.sleep(0.02)
+        if not self._hotkey_registered:
+            debug_log("enter_silent_mode aborted: revive hotkey unavailable")
+            with self._config_lock:
+                self.config["silent_mode"] = False
+                save_config(self.config)
+            return False
         if self.tray:
             self.tray.visible = False
-        self._start_hotkey_listener()
+        return True
 
     def _exit_silent_mode(self):
         with self._config_lock:
@@ -397,6 +423,12 @@ class TweeterKeeperApp:
         try:
             with self._config_lock:
                 self.config["autostart"] = get_autostart()
+            # exe 挪过位置后自启指向会失效，启动时自检并修正
+            if self.config.get("autostart"):
+                stored = get_autostart_command() or ""
+                if stored and stored != autostart_command():
+                    set_autostart(True)
+                    debug_log("autostart path repaired")
 
             self.player.start()
             threading.Thread(target=self._volume_monitor_loop, daemon=True).start()

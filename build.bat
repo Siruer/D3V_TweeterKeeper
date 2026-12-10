@@ -3,29 +3,34 @@ setlocal
 cd /d "%~dp0"
 
 echo ========================================
-echo   TweeterKeeper
+echo   TweeterKeeper build
 echo ========================================
 echo.
 
-if exist "dist\TweeterKeeper.exe" del /f /q "dist\TweeterKeeper.exe" >nul 2>&1
-
-set SPEC=TweeterKeeper.spec
-
-if not exist "%SPEC%" (
-    echo FAILED: %SPEC% not found
+set PY=py -3.13
+%PY% --version >nul 2>&1
+if errorlevel 1 (
+    echo FAILED: Python 3.13 not found ^(py -3.13^)
     pause
     exit /b 1
 )
 
-where pyinstaller >nul 2>&1
+if exist "dist\TweeterKeeper.exe" del /f /q "dist\TweeterKeeper.exe" >nul 2>&1
+
+echo installing dependencies ...
+%PY% -m pip install --disable-pip-version-check --no-input pillow sounddevice numpy pycaw comtypes pywin32 pywebview pythonnet pyinstaller >nul 2>&1
 if errorlevel 1 (
-    pip install pyinstaller pillow sounddevice numpy pycaw comtypes pywin32 pywebview
-) else (
-    pip install pillow sounddevice numpy pycaw comtypes pywin32 pywebview >nul
+    echo pip install failed; retry with Tsinghua mirror ...
+    %PY% -m pip install --disable-pip-version-check --no-input -i https://pypi.tuna.tsinghua.edu.cn/simple pillow sounddevice numpy pycaw comtypes pywin32 pywebview pythonnet pyinstaller
+    if errorlevel 1 (
+        echo FAILED: dependency install
+        pause
+        exit /b 1
+    )
 )
 
-echo building %SPEC% ...
-pyinstaller --clean "%SPEC%"
+echo building TweeterKeeper.spec ...
+%PY% -m PyInstaller --clean --noconfirm TweeterKeeper.spec
 
 echo.
 if exist "dist\TweeterKeeper.exe" (

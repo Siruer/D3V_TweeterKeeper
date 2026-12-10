@@ -18,7 +18,7 @@ except Exception:
     win32gui = None
 
 from constants import APP_NAME
-from winutil import debug_log, get_system_dpi_scale, get_work_area
+from winutil import debug_log, get_monitor_at_cursor, get_system_dpi_scale
 
 # CSS 逻辑像素尺寸。注意：pywebview 的坐标/尺寸参数都是逻辑像素，
 # 它内部会自行乘 DPI 缩放，绝对不能再手动乘 scale（否则窗口会飞到屏幕外）
@@ -81,9 +81,12 @@ class JsApi:
         return self._app.get_runtime_snapshot()
 
     def enter_silent(self):
-        self._ui.hide()
-        self._app.enter_silent_mode()
-        return self._app.get_runtime_snapshot()
+        ok = self._app.enter_silent_mode()
+        if ok:
+            self._ui.hide()
+        snap = self._app.get_runtime_snapshot()
+        snap["silent_entered"] = ok
+        return snap
 
     def hide_window(self):
         debug_log("hide_window via js")
@@ -101,6 +104,7 @@ class WebUI:
         self._loaded = False
         self._hwnd = None
         self._scale = get_system_dpi_scale()
+        self._work = None  # 当前面板所在显示器的物理工作区
         # 推送走独立队列：evaluate_js 一旦被卡死的 WebView2 挂住，也只堵这一个
         # 线程，不会拖死音量监控/联动线程。
         self._push_queue = queue.Queue(maxsize=1)
@@ -129,8 +133,11 @@ class WebUI:
 
     def _move_bottom_right(self):
         try:
-            # 工作区是物理像素，换算成 pywebview 需要的逻辑像素
-            _, _, right, bottom = get_work_area()
+            # 跟随光标所在显示器（支持多屏/异 DPI），工作区是物理像素，
+            # 换算成 pywebview 需要的逻辑像素
+            left, top, right, bottom, scale = get_monitor_at_cursor()
+            self._scale = scale
+            self._work = (left, top, right, bottom)
             lx = int(right / self._scale) - PANEL_WIDTH - MARGIN
             ly = int(bottom / self._scale) - PANEL_HEIGHT - MARGIN
             self.window.move(lx, ly)
@@ -152,7 +159,11 @@ class WebUI:
             if not hwnd:
                 debug_log("panel hwnd not found")
                 return
-            _, _, right, bottom = get_work_area()
+            if self._work is None:
+                left, top, right, bottom, self._scale = get_monitor_at_cursor()
+                self._work = (left, top, right, bottom)
+            else:
+                left, top, right, bottom = self._work
             w = int(PANEL_WIDTH * self._scale)
             h = int(PANEL_HEIGHT * self._scale)
             x = right - w - int(MARGIN * self._scale)

@@ -77,6 +77,49 @@ def get_work_area():
     return 0, 0, 1920, 1080
 
 
+def get_monitor_at_cursor():
+    """光标所在显示器的物理工作区与 DPI 缩放 (left, top, right, bottom, scale)。"""
+    try:
+        user32 = ctypes.windll.user32
+        pt = ctypes.wintypes.POINT()
+        if user32.GetCursorPos(ctypes.byref(pt)):
+            MONITOR_DEFAULTTONEAREST = 2
+            user32.MonitorFromPoint.argtypes = [ctypes.wintypes.POINT, ctypes.wintypes.DWORD]
+            user32.MonitorFromPoint.restype = ctypes.c_void_p
+            hmon = user32.MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST)
+
+            class MONITORINFO(ctypes.Structure):
+                _fields_ = [
+                    ("cbSize", ctypes.wintypes.DWORD),
+                    ("rcMonitor", ctypes.wintypes.RECT),
+                    ("rcWork", ctypes.wintypes.RECT),
+                    ("dwFlags", ctypes.wintypes.DWORD),
+                ]
+
+            mi = MONITORINFO()
+            mi.cbSize = ctypes.sizeof(MONITORINFO)
+            user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.POINTER(MONITORINFO)]
+            if hmon and user32.GetMonitorInfoW(hmon, ctypes.byref(mi)):
+                scale = 1.0
+                try:
+                    dx = ctypes.wintypes.UINT()
+                    dy = ctypes.wintypes.UINT()
+                    fn = ctypes.windll.shcore.GetDpiForMonitor
+                    fn.argtypes = [ctypes.c_void_p, ctypes.c_int,
+                                   ctypes.POINTER(ctypes.wintypes.UINT),
+                                   ctypes.POINTER(ctypes.wintypes.UINT)]
+                    if fn(hmon, 0, ctypes.byref(dx), ctypes.byref(dy)) == 0 and dx.value > 0:
+                        scale = max(1.0, dx.value / 96.0)
+                except Exception:
+                    pass
+                rw = mi.rcWork
+                return rw.left, rw.top, rw.right, rw.bottom, scale
+    except Exception:
+        pass
+    left, top, right, bottom = get_work_area()
+    return left, top, right, bottom, get_system_dpi_scale()
+
+
 def acquire_single_instance():
     """已有实例在运行时返回 False。"""
     ctypes.windll.kernel32.CreateMutexW(None, False, f"Global\\{APP_NAME}_Mutex")
@@ -103,6 +146,24 @@ def _autostart_command():
         return sys.executable
     entry = Path(__file__).resolve().parent / "main.py"
     return f'"{sys.executable}" "{entry}"'
+
+
+def autostart_command():
+    """当前构建应写入自启注册表的命令。"""
+    return _autostart_command()
+
+
+def get_autostart_command():
+    """读取自启注册表里实际存的命令；不存在返回 None。"""
+    try:
+        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, REG_KEY, 0, winreg.KEY_READ)
+        try:
+            value, _ = winreg.QueryValueEx(key, APP_NAME)
+            return str(value)
+        finally:
+            winreg.CloseKey(key)
+    except Exception:
+        return None
 
 
 def set_autostart(enable):

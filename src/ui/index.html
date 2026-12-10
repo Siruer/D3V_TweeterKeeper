@@ -361,7 +361,7 @@
     <div class="set-meta">
       <span data-i18n="reviveHint"></span>
       <span class="hotkey">Ctrl</span>+<span class="hotkey">Alt</span>+<span class="hotkey">Shift</span>+<span class="hotkey">T</span><br>
-      TweeterKeeper v2.0 · Fluent 2
+      <span id="verLine">TweeterKeeper · Fluent 2</span>
     </div>
   </div>
 
@@ -401,6 +401,7 @@ const I18N = {
     statusMuted: '已静音', statusManual: '手动', sysPrefix: '系统',
     muteZone: '静音', sysAxis: '系统音量 %', out: '输出',
     sysReadFail: '系统音量读取失败', linkUnavailable: '缺少 pycaw/comtypes，联动不可用',
+    audioFail: '音频输出异常', silentBlocked: '唤回热键被占用，未进入静默',
     simLabel: '模拟系统音量',
     tAutoOn: '已开启开机自启', tAutoOff: '已关闭开机自启',
     tReset: '已恢复默认曲线', tAdded: '已添加节点', tDeleted: '已删除节点',
@@ -421,6 +422,7 @@ const I18N = {
     statusMuted: 'Muted', statusManual: 'Manual', sysPrefix: 'Sys',
     muteZone: 'mute', sysAxis: 'System volume %', out: 'Out',
     sysReadFail: 'Failed to read system volume', linkUnavailable: 'pycaw/comtypes missing, link unavailable',
+    audioFail: 'Audio output error', silentBlocked: 'Revive hotkey unavailable; stayed visible',
     simLabel: 'Simulated sys volume',
     tAutoOn: 'Autostart enabled', tAutoOff: 'Autostart disabled',
     tReset: 'Curve reset to default', tAdded: 'Point added', tDeleted: 'Point deleted',
@@ -461,6 +463,8 @@ let S = {
   auto_muted: false,
   autostart: false,
   language: 'zh',
+  version: '',
+  audio_error: null,
 };
 let curveDragging = false;   // 拖曲线时忽略后端推送，避免节点跳动
 let volDragging = false;
@@ -523,7 +527,7 @@ function makeMockApi() {
     set_link_curve: async (pts, ma) => { S.link_points = pts; S.link_mute_above = ma; return snap(); },
     toggle_autostart: async () => { S.autostart = !S.autostart; return snap(); },
     set_language: async l => { S.language = l; return snap(); },
-    enter_silent: async () => snap(),
+    enter_silent: async () => ({ ...snap(), silent_entered: true }),
     hide_window: async () => {},
     quit_app: async () => {},
   };
@@ -556,7 +560,7 @@ window.onerror = (msg, src, line, col) => { reportError(`${msg} @${line}:${col}`
 window.addEventListener('unhandledrejection', e => { reportError('promise: ' + (e.reason && e.reason.message || e.reason)); });
 
 function call(method, ...args) {
-  return api[method](...args).then(applySnap).catch(err => reportError(method + ': ' + (err && err.message || err)));
+  return api[method](...args).then(s => { applySnap(s); return s; }).catch(err => reportError(method + ': ' + (err && err.message || err)));
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -589,12 +593,13 @@ function buildFreqButtons() {
 function refresh() {
   const eff = computeEffective();
 
-  if (S.link_enabled && S.system_volume === null) led.className = 'led warn';
+  if (S.audio_error || (S.link_enabled && S.system_volume === null)) led.className = 'led warn';
   else led.className = 'led' + (eff.muted ? ' off' : '');
 
   let s;
   const k = kHz(S.frequency);
-  if (S.manual_muted) s = `${k}kHz · <b>${t('statusMuted')}</b>`;
+  if (S.audio_error) s = `${k}kHz · <b>${t('audioFail')}</b>`;
+  else if (S.manual_muted) s = `${k}kHz · <b>${t('statusMuted')}</b>`;
   else if (S.link_enabled) {
     if (S.system_volume === null) s = `${k}kHz · ${t('sysReadFail')}`;
     else s = eff.autoMuted
@@ -618,6 +623,8 @@ function refresh() {
   muteBtn.classList.toggle('on', S.manual_muted);
   muteBtn.textContent = S.manual_muted ? t('unmute') : t('mute');
   autoBtn.classList.toggle('on', S.autostart);
+  const ver = $('verLine');
+  if (ver) ver.textContent = 'TweeterKeeper' + (S.version ? ' v' + S.version : '') + ' · Fluent 2';
 
   drawChart();
 }
@@ -987,7 +994,7 @@ $('silentBtn').onclick = () => $('silentModal').classList.add('show');
 $('silentCancel').onclick = () => $('silentModal').classList.remove('show');
 $('silentOk').onclick = () => {
   $('silentModal').classList.remove('show');
-  call('enter_silent');
+  call('enter_silent').then(s => { if (s && s.silent_entered === false) toast(t('silentBlocked')); });
 };
 $('quitBtn').onclick = () => api.quit_app();
 

@@ -96,7 +96,8 @@ def load_config():
     try:
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         if CONFIG_FILE.exists():
-            with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+            # utf-8-sig：兼容外部工具写出的带 BOM 文件，避免静默回退默认配置
+            with open(CONFIG_FILE, "r", encoding="utf-8-sig") as f:
                 return normalize_config(json.load(f))
     except Exception:
         pass

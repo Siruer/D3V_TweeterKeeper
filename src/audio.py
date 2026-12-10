@@ -138,39 +138,44 @@ class AudioEngine:
                 self._stream = None
                 return False
 
+    def _tick(self, last_count):
+        """单次看门狗判断：返回 (新心跳基准, 重启原因或 None)。"""
+        with self._lock:
+            if not self._running:
+                return last_count, None
+            stream = self._stream
+            count = self._cb_count
+            device_sig = self._device_sig
+            try:
+                active = stream is not None and stream.active
+            except Exception:
+                active = False
+
+        stalled = (last_count is not None and count == last_count)
+        current_sig = default_output_signature()
+        device_changed = bool(device_sig) and bool(current_sig) and current_sig != device_sig
+
+        if not active:
+            return count, "inactive"
+        if stalled:
+            return count, "stalled"
+        if device_changed:
+            return count, "device-changed"
+        return count, None
+
     def _watchdog_loop(self):
         last_count = None
         while not self._stop_watchdog.wait(self.WATCHDOG_INTERVAL):
-            with self._lock:
-                if not self._running:
-                    continue
-                stream = self._stream
-                count = self._cb_count
-                device_sig = self._device_sig
+            last_count, reason = self._tick(last_count)
+            if reason is None:
+                continue
+            ok = self.restart()
+            if self.on_restart:
                 try:
-                    active = stream is not None and stream.active
+                    self.on_restart(ok, reason != "inactive", reason == "stalled", reason)
                 except Exception:
-                    active = False
-
-            stalled = (last_count is not None and count == last_count)
-            last_count = count
-            current_sig = default_output_signature()
-            device_changed = bool(device_sig) and bool(current_sig) and current_sig != device_sig
-
-            if not active or stalled or device_changed:
-                if not active:
-                    reason = "inactive"
-                elif stalled:
-                    reason = "stalled"
-                else:
-                    reason = "device-changed"
-                ok = self.restart()
-                if self.on_restart:
-                    try:
-                        self.on_restart(ok, active, stalled, reason)
-                    except Exception:
-                        pass
-                last_count = self._cb_count  # 重建后重置基准，避免连续误判
+                    pass
+            last_count = self._cb_count  # 重建后重置基准，避免连续误判
 
     def stop(self):
         self._running = False
