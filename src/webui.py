@@ -133,8 +133,7 @@ class WebUI:
             hidden=True,
             resizable=False,
             easy_drag=False,
-            # 真透明窗口：面板圆角外应透出桌面，而不是露出方角窗口底色
-            transparent=True,
+            background_color="#1e1f22",
         )
         self.window.events.loaded += self._on_loaded
         return self.window
@@ -143,29 +142,41 @@ class WebUI:
         self._loaded = True
         debug_log("webview page loaded")
         self._send_active(self._visible)
-        # pywebview 在「导航开始」时就会自己 Show 透明窗体——第一帧是白底，
-        # 此时窗口还在创建时指定的屏外坐标（-3000,-3000），白帧不会被看到。
-        # 页面 loaded 后再等一拍，让透明帧合成稳定，然后移入右下角。
+        # pywebview 在「导航开始」时就会自己 Show 透明窗体（第一帧白底），
+        # 此时窗口还在创建坐标 (-3000,-3000)，白帧不可见。
+        # 页面 loaded 后走「隐藏→移入→再显示」——这是实测唯一稳定的干净路径。
         if self._pending_show:
             self._pending_show = False
-            threading.Timer(0.45, self._finish_first_show).start()
+            threading.Timer(0.40, self._first_present).start()
 
     def request_show(self):
-        """启动时的首次展示：页面未就绪则挂起，loaded 回调里再移入位置。"""
+        """启动时的首次展示：页面未就绪则挂起，loaded 回调后再走呈现流程。"""
         if self._loaded:
             self.show()
         else:
             self._pending_show = True
 
-    def _finish_first_show(self):
+    def _first_present(self):
+        # 先在屏外把窗口 Show 出来（首帧若是白底也只发生在屏外），
+        # 250ms 后再移入位置并按当前尺寸裁剪圆角区域。
         try:
+            debug_log("first present: show offscreen")
+            self.window.show()
+        except Exception as exc:
+            debug_log(f"first show offscreen failed: {exc!r}")
+        threading.Timer(0.25, self._second_present).start()
+
+    def _second_present(self):
+        try:
+            debug_log("first present: move+show")
             self._move_bottom_right()
+            self.window.show()
             self._force_place_and_focus()
             self._visible = True
             if self._loaded:
                 self.window.evaluate_js("window.tkShown && tkShown()")
         except Exception as exc:
-            debug_log(f"first show finish failed: {exc!r}")
+            debug_log(f"second show failed: {exc!r}")
 
     def _move_bottom_right(self):
         try:
@@ -188,6 +199,19 @@ class WebUI:
         self._hwnd = win32gui.FindWindow(None, APP_NAME) or None
         return self._hwnd
 
+    def _apply_round_region(self, hwnd, width_px, height_px):
+        """用窗口区域（SetWindowRgn）把窗口裁成圆角：物理上就是圆的，
+        圆角外不存在窗口，也就不可能出现白色块/透明合成翻车。"""
+        try:
+            radius = max(6, int(12 * self._scale))
+            gdi32 = ctypes.windll.gdi32
+            user32 = ctypes.windll.user32
+            rgn = gdi32.CreateRoundRectRgn(0, 0, width_px + 1, height_px + 1, radius, radius)
+            if rgn:
+                user32.SetWindowRgn(hwnd, rgn, True)
+        except Exception as exc:
+            debug_log(f"apply round region failed: {exc!r}")
+
     def _force_place_and_focus(self):
         """用 Win32（物理像素）二次校正位置/尺寸，并把窗口抢到前台。"""
         try:
@@ -205,6 +229,7 @@ class WebUI:
             x = right - w - int(MARGIN * self._scale)
             y = bottom - h - int(MARGIN * self._scale)
             win32gui.SetWindowPos(hwnd, win32con.HWND_TOPMOST, x, y, w, h, win32con.SWP_SHOWWINDOW)
+            self._apply_round_region(hwnd, w, h)
             try:
                 # 非前台进程直接 SetForegroundWindow 会被系统拒绝，用 Alt 键技巧解锁
                 ctypes.windll.user32.keybd_event(0x12, 0, 0, 0)

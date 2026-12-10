@@ -47,7 +47,8 @@
     display: flex; flex-direction: column;
     background: var(--bg-solid);
     border: 1px solid var(--stroke-ctrl);
-    border-radius: var(--r-overlay);
+    /* 圆角 16 > 窗口区域裁剪半径 12：窗口区域先裁，边缘像素始终是面板底色 */
+    border-radius: 16px;
     overflow: hidden;
     position: relative;
   }
