@@ -126,6 +126,8 @@ class WebUI:
             js_api=JsApi(self.app, self),
             width=PANEL_WIDTH,
             height=PANEL_HEIGHT,
+            x=-3000,
+            y=-3000,
             frameless=True,
             on_top=True,
             hidden=True,
@@ -141,33 +143,25 @@ class WebUI:
         self._loaded = True
         debug_log("webview page loaded")
         self._send_active(self._visible)
-        # 首帧在页面加载完成前显示会露出 WebView2 的白色底板（四角白闪）。
-        # 首次显示先放到屏幕外，等合成器交出第一帧后再移入位置。
+        # pywebview 在「导航开始」时就会自己 Show 透明窗体——第一帧是白底，
+        # 此时窗口还在创建时指定的屏外坐标（-3000,-3000），白帧不会被看到。
+        # 页面 loaded 后再等一拍，让透明帧合成稳定，然后移入右下角。
         if self._pending_show:
             self._pending_show = False
-            self._first_show_offscreen()
+            threading.Timer(0.45, self._finish_first_show).start()
 
     def request_show(self):
-        """启动时的首次展示：页面未就绪则挂起，loaded 回调里再显示。"""
+        """启动时的首次展示：页面未就绪则挂起，loaded 回调里再移入位置。"""
         if self._loaded:
             self.show()
         else:
             self._pending_show = True
 
-    def _first_show_offscreen(self):
-        try:
-            self.window.move(-PANEL_WIDTH - 80, 60)
-            self.window.show()
-            self._visible = True
-            threading.Timer(0.35, self._finish_first_show).start()
-        except Exception as exc:
-            debug_log(f"first show offscreen failed: {exc!r}")
-            self.show()
-
     def _finish_first_show(self):
         try:
             self._move_bottom_right()
             self._force_place_and_focus()
+            self._visible = True
             if self._loaded:
                 self.window.evaluate_js("window.tkShown && tkShown()")
         except Exception as exc:
