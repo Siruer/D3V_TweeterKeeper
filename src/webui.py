@@ -113,6 +113,7 @@ class WebUI:
         self._hwnd = None
         self._scale = get_system_dpi_scale()
         self._work = None  # 当前面板所在显示器的物理工作区
+        self._pending_show = False
         # 推送走独立队列：evaluate_js 一旦被卡死的 WebView2 挂住，也只堵这一个
         # 线程，不会拖死音量监控/联动线程。
         self._push_queue = queue.Queue(maxsize=1)
@@ -140,6 +141,18 @@ class WebUI:
         self._loaded = True
         debug_log("webview page loaded")
         self._send_active(self._visible)
+        # 首帧在页面加载完成前显示会露出 WebView2 的白色底板（四角白闪），
+        # 推迟到 loaded 之后再 show。
+        if self._pending_show:
+            self._pending_show = False
+            self.show()
+
+    def request_show(self):
+        """启动时的首次展示：页面未就绪则挂起，loaded 回调里再显示。"""
+        if self._loaded:
+            self.show()
+        else:
+            self._pending_show = True
 
     def _move_bottom_right(self):
         try:

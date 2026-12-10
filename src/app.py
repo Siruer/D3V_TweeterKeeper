@@ -453,9 +453,11 @@ class TweeterKeeperApp:
             threading.Thread(target=self._run_tray, daemon=True).start()
             debug_log("background started")
 
-            # 启动时展示一次面板：既是入口反馈，也确保 WebView2 完成初始化
+            # 启动时展示一次面板：既是入口反馈，也确保 WebView2 完成初始化。
+            # 页面未加载完先不显示，避免首次出现白色闪角。
             if not self.config.get("silent_mode", False):
-                self._ui_show_safe()
+                if self.ui:
+                    self.ui.request_show()
         except Exception as exc:
             debug_log(f"start_background failed: {exc!r}")
 
