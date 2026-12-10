@@ -46,9 +46,9 @@
     width: 100%; height: 100%;
     display: flex; flex-direction: column;
     background: var(--bg-solid);
-    border: 1px solid var(--stroke-ctrl);
-    /* 圆角必须与 webui.py 的 PANEL_RADIUS 一致：窗口区域按同半径裁剪，两条弧重合 */
-    border-radius: 16px;
+    /* 方角纯色卡片：无边框、无圆角裁剪，四角不含任何线条/弧形/伪影 */
+    border: none;
+    border-radius: 0;
     overflow: hidden;
     position: relative;
   }
@@ -293,7 +293,7 @@
   html[data-style="refined"] .footer button.on { background: var(--accent-soft); color: var(--accent); border-color: var(--sel-border, var(--stroke-ctrl)); }
   html[data-style="refined"] .settings-pop { border-radius: 10px; }
 
-  /* C · 柔光：大圆角卡片、胶囊控件、柔和阴影（面板圆角保持 16，与窗口裁剪一致） */
+  /* C · 柔光：大圆角卡片、胶囊控件、柔和阴影 */
   html[data-style="soft"] .wave-freq { border-radius: 14px; }
   html[data-style="soft"] .freq-seg { gap: 5px; padding: 5px 6px 6px; }
   html[data-style="soft"] .freq-seg button {

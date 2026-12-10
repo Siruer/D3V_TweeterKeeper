@@ -7,7 +7,6 @@ import os
 import queue
 import sys
 import threading
-import time
 from pathlib import Path
 
 import webview
@@ -27,7 +26,6 @@ from winutil import debug_log, get_monitor_at_cursor, get_system_dpi_scale
 PANEL_WIDTH = 396
 PANEL_HEIGHT = 488   # 实测内容高度 486 + 上下边框 2（模拟滑条仅浏览器预览显示，不计入）
 MARGIN = 12
-PANEL_RADIUS = 16    # CSS 逻辑像素，必须与 index.html 里 .panel 的 border-radius 完全一致
 
 
 def _html_path():
@@ -161,13 +159,13 @@ class WebUI:
 
     def _first_present(self):
         # 先在屏外把窗口 Show 出来（首帧若是白底也只发生在屏外），
-        # 250ms 后再移入位置并按当前尺寸裁剪圆角区域。
+        # 250ms 后再移入位置。
         try:
             debug_log("first present: show offscreen")
             self.window.show()
         except Exception as exc:
             debug_log(f"first show offscreen failed: {exc!r}")
-        # 还在屏外就把圆角挂好：移入屏幕时第一帧就是圆的，杜绝"先方后圆"的可见帧
+        # 还在屏外就把帧属性设好：移入屏幕时第一帧就是最终样式
         self._ensure_frame()
         threading.Timer(0.25, self._second_present).start()
 
@@ -222,87 +220,28 @@ class WebUI:
             self._hwnd = win32gui.FindWindow(None, APP_NAME) or None
         return self._hwnd
 
-    def _region_ok(self, hwnd, radius):
-        """校验圆角区域真的挂上了：顶边首个保留像素 x 应≈radius。"""
-        try:
-            gdi32 = ctypes.windll.gdi32
-            user32 = ctypes.windll.user32
-            probe = gdi32.CreateRectRgn(0, 0, 0, 0)
-            if not probe:
-                return True
-            try:
-                if user32.GetWindowRgn(hwnd, probe) != 3:  # COMPLEXREGION 才算有圆角
-                    return False
-                for x in range(0, radius + 4):
-                    if gdi32.PtInRegion(probe, x, 0):
-                        return x >= radius - 2
-                return False
-            finally:
-                gdi32.DeleteObject(probe)
-        except Exception:
-            return True
-
-    def _apply_round_region(self, hwnd, width_px, height_px):
-        """用窗口区域（SetWindowRgn）把窗口裁成圆角：物理上就是圆的，
-        圆角外不存在窗口，也就不可能出现白色块/透明合成翻车。
-        注意 1：CreateRoundRectRgn 的最后两个参数是圆角椭圆的"直径"而非半径，
-        要得到半径为 r 的圆角必须传 2r；r 必须换算自 Panel 的 CSS 圆角
-        （同一个 scale）。两者不一致时系统边框线与 CSS 边框线会错开，
-        圆角处看起来就是"两个耳朵"。
-        注意 2：窗口刚显示/DWM 过渡期间 SetWindowRgn 可能偶发失败（返回 0，
-        窗口保持方块，在关掉系统圆角的 Win11 上就是"锐角"）。因此必须检查
-        返回值、校验形状并重试；仍失败时由 _ensure_frame 稍后补刀。"""
-        radius = max(6, int(round(PANEL_RADIUS * self._scale)))
-        try:
-            gdi32 = ctypes.windll.gdi32
-            user32 = ctypes.windll.user32
-            for _ in range(4):
-                rgn = gdi32.CreateRoundRectRgn(0, 0, width_px + 1, height_px + 1,
-                                               radius * 2, radius * 2)
-                if not rgn:
-                    time.sleep(0.03)
-                    continue
-                if not user32.SetWindowRgn(hwnd, rgn, True):
-                    gdi32.DeleteObject(rgn)  # 失败时区域仍归调用方，须自行释放
-                    time.sleep(0.03)
-                    continue
-                if self._region_ok(hwnd, radius):
-                    return True
-                time.sleep(0.03)
-            debug_log(f"round region NOT applied after retries (r={radius})")
-            return False
-        except Exception as exc:
-            debug_log(f"apply round region failed: {exc!r}")
-            return False
-
     def _apply_clean_frame(self, hwnd):
-        """让系统帧与我们的圆角共存，而不是对抗它：
-        1) 绝不能设 DWMWCP_DONOTROUND —— 实测（Win11 10.0.26300）设了之后
-           DWM 会忽略 SetWindowRgn 的区域裁剪，窗口按方形渲染，露出
-           #1F1F27 的系统边框方环（用户看到的"锐角"）。保持默认圆角偏好，
-           区域裁剪才会被视觉尊重。
-        2) 系统会沿"自己的"圆角半径画一条边框线（深色主题 #1F1F27），
-           用 DWMWA_BORDER_COLOR 把它染成与面板底色一致，视觉上只剩
-           CSS 边框一条线（这就是"两个耳朵"的正解：染色而不是关系统圆角）。
-        Win10 上属性不存在，调用失败忽略即可（Win10 无系统圆角，区域裁剪本来就被尊重）。"""
+        """方角卡片模式（用户最终决定：去掉角部描边，圆角机制整体退役）：
+        窗口不做任何区域裁剪，也不让系统画圆角/边框——DONOTROUND 让 DWM
+        按方形渲染（之前"区域裁剪被无视"的坑正是它引起的，但现在我们
+        不再依赖区域裁剪，反而需要它保证方角）+ 系统边框线染成面板底色。
+        视觉结果：一个方正的纯色卡片，四角不含任何线条/弧/烟雾。"""
         try:
             dwm = ctypes.windll.dwmapi
+            donotround = ctypes.c_uint(1)  # DWMWCP_DONOTROUND
+            dwm.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(donotround), 4)
             border_bg = ctypes.c_uint(0x00202020)  # COLORREF(BGR) = #202020，与默认面板底色一致
             dwm.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(border_bg), 4)
         except Exception as exc:
             debug_log(f"dwm attrs failed: {exc!r}")
 
     def _ensure_frame(self):
-        """显示后延迟再断言一次圆角：窗口显示/DWM 过渡可能让 SetWindowRgn
-        在首次调用时偶发失败，这里兜底补刀（幂等，成本可忽略）。"""
+        """显示后再断言一次帧属性（幂等，成本可忽略）。"""
         hwnd = self._find_hwnd()
         if not hwnd:
             return
         try:
             self._apply_clean_frame(hwnd)
-            self._apply_round_region(hwnd,
-                                     int(PANEL_WIDTH * self._scale),
-                                     int(PANEL_HEIGHT * self._scale))
         except Exception as exc:
             debug_log(f"ensure frame failed: {exc!r}")
 
@@ -323,9 +262,7 @@ class WebUI:
             x = right - w - int(MARGIN * self._scale)
             y = bottom - h - int(MARGIN * self._scale)
             win32gui.SetWindowPos(hwnd, win32con.HWND_TOPMOST, x, y, w, h, win32con.SWP_SHOWWINDOW)
-            # 先修正 DWM 帧属性、最后挂区域：属性变更若引发帧重建，也不会把区域弄丢
             self._apply_clean_frame(hwnd)
-            self._apply_round_region(hwnd, w, h)
             try:
                 # 非前台进程直接 SetForegroundWindow 会被系统拒绝，用 Alt 键技巧解锁
                 ctypes.windll.user32.keybd_event(0x12, 0, 0, 0)
@@ -341,9 +278,8 @@ class WebUI:
         if not self.window:
             return
         try:
-            # 唤醒与冷启动走同一条稳定路径：先在屏外显示、把圆角挂稳，再移入。
-            # 实测 window.show() 的显示过渡会短暂清掉窗口区域，若直接在目标位置
-            # 显示会露出 150~200ms 的方角帧（用户可见）。
+            # 唤醒与冷启动走同一条稳定路径：先在屏外显示、把帧属性设好，再移入。
+            # show() 的显示过渡会让窗口短暂以默认样式出现，屏外显示可避免过渡帧被看到。
             left, top, right, bottom, scale = get_monitor_at_cursor()
             self._scale = scale
             self._work = (left, top, right, bottom)
@@ -357,7 +293,7 @@ class WebUI:
 
     def _wake_present(self):
         try:
-            self._ensure_frame()          # show 过渡可能清掉区域，移入前再挂一次
+            self._ensure_frame()          # 移入前再断言一次帧属性
             self._move_bottom_right()      # 移入屏幕
             self._force_place_and_focus()  # 位置校正 + 再断言
             threading.Timer(0.35, self._ensure_frame).start()
